@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import type { GameMode } from "@emoji-face-challenge/shared-types";
 import "./ModeSelectScreen.css";
 
@@ -7,17 +7,50 @@ interface ModeSelectScreenProps {
   onBack: () => void;
 }
 
+const INACTIVITY_TIMEOUT_SEC = 35;
+
 export const ModeSelectScreen: React.FC<ModeSelectScreenProps> = ({
   onSelectMode,
   onBack,
 }) => {
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(INACTIVITY_TIMEOUT_SEC);
+
+  useEffect(() => {
+    if (secondsRemaining <= 0) {
+      onBack();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSecondsRemaining((s) => s - 1);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [secondsRemaining, onBack]);
+
+  const resetInactivity = () => setSecondsRemaining(INACTIVITY_TIMEOUT_SEC);
+
   return (
-    <div className="mode-select-page">
+    <div
+      className="mode-select-page"
+      onPointerDown={resetInactivity}
+      onKeyDown={resetInactivity}
+    >
       <header className="mode-header">
         <button className="back-btn" onClick={onBack}>
           ← BACK
         </button>
         <span className="brand-pill">EMOJI FACE CHALLENGE</span>
+        <span
+          className="brand-pill"
+          style={{
+            marginLeft: "auto",
+            backgroundColor: "var(--surface)",
+            color: "var(--ink-2)",
+            border: "2px solid var(--line)",
+            fontSize: "12px",
+          }}
+        >
+          Auto-reset in {secondsRemaining}s
+        </span>
       </header>
 
       <main className="mode-main">

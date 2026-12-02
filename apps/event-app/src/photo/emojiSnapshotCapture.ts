@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { loadBrandLogo, drawBrandLogoBadge } from "./logoLoader";
 
 export interface EmojiSnapshot {
@@ -24,7 +23,7 @@ export async function captureEmojiSnapshot(params: {
   score: number;
   playerName?: string;
 }): Promise<EmojiSnapshot> {
-  const { video, emoji, emojiName, roundName, score, playerName = "Challenger" } = params;
+  const { video, emoji, emojiName, roundName, score } = params;
 
   const canvas = document.createElement("canvas");
   const width = 800;
@@ -67,84 +66,15 @@ export async function captureEmojiSnapshot(params: {
     console.warn("Could not capture video frame:", err);
   }
 
-  // 2. Subtle gradient overlay at top and bottom for readable badges
-  const topGrad = ctx.createLinearGradient(0, 0, 0, 160);
-  topGrad.addColorStop(0, "rgba(15, 23, 42, 0.85)");
-  topGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, width, 160);
-
-  const btmGrad = ctx.createLinearGradient(0, height - 180, 0, height);
-  btmGrad.addColorStop(0, "rgba(15, 23, 42, 0)");
-  btmGrad.addColorStop(1, "rgba(15, 23, 42, 0.95)");
-  ctx.fillStyle = btmGrad;
-  ctx.fillRect(0, height - 180, width, 180);
-
-  // 3. Top Header Bar
-  // Left: Event branding pill + Round pill below it
-  ctx.fillStyle = "#fbbf24";
-  ctx.beginPath();
-  ctx.roundRect(24, 24, 230, 44, 22);
-  ctx.fill();
-
-  ctx.fillStyle = "#111827";
-  ctx.font = "900 16px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText("✨ EMOJI CHALLENGE", 42, 52);
-
-  ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
-  ctx.beginPath();
-  ctx.roundRect(24, 78, 190, 36, 18);
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(roundName.toUpperCase().slice(0, 18), 119, 101);
-  ctx.textAlign = "left";
-
-  // Top-Right: Technula brand logo badge
+  // 2. Top-Right: Technula brand logo badge
   const brandLogo = await loadBrandLogo();
   drawBrandLogoBadge(ctx, brandLogo, width - 220 - 24, 24, 220, 62);
 
-  // 4. Large Target Emoji Floating Stamp (Top Right, below logo)
-  ctx.font = "68px -apple-system, sans-serif";
-  ctx.fillText(emoji, width - 102, 162);
+  // 3. Top-Left: Only the replicated emoji (no scores, no text overlays)
+  ctx.font = "84px -apple-system, sans-serif";
+  ctx.fillText(emoji, 28, 102);
 
-  // 5. Bottom Frosted Info Card
-  const cardY = height - 130;
-  const cardH = 106;
-  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(24, cardY, width - 48, cardH, 18);
-  ctx.fill();
-  ctx.stroke();
-
-  // Bottom card content:
-  // Left: Emoji name & Challenger
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 28px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(`${emoji} ${emojiName}`, 48, cardY + 44);
-
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "600 16px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.fillText(`CHALLENGER: ${playerName.toUpperCase()}`, 48, cardY + 80);
-
-  // Right: Match Score Badge
-  const badgeX = width - 240;
-  ctx.fillStyle = score >= 80 ? "#10b981" : score >= 50 ? "#3b82f6" : "#f59e0b";
-  ctx.beginPath();
-  ctx.roundRect(badgeX, cardY + 22, 192, 62, 14);
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 24px -apple-system, BlinkMacSystemFont, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(`★ ${Math.round(score)} PTS`, badgeX + 96, cardY + 60);
-  ctx.textAlign = "left";
-
-  // 6. Solid Outer Border
+  // 4. Clean subtle outer border
   ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, width - 6, height - 6);
@@ -189,52 +119,4 @@ export function downloadFile(source: string | Blob, filename: string): void {
   if (typeof source !== "string") {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-}
-
-/**
- * Creates a single ZIP bundle containing the main Souvenir Pose Card
- * and all the candid Emoji Change Photos.
- */
-export async function bundleAllPhotosZip(params: {
-  souvenirBlob?: Blob | null;
-  emojiSnapshots: EmojiSnapshot[];
-  playerName?: string;
-  finalScore?: number;
-}): Promise<Blob> {
-  const { souvenirBlob, emojiSnapshots, playerName = "Challenger", finalScore = 0 } = params;
-  const zip = new JSZip();
-
-  // 1. Add Main Souvenir Pose Card
-  if (souvenirBlob) {
-    zip.file(`01_Official_Souvenir_Pose_Card_${playerName.replace(/\s+/g, "_")}.jpg`, souvenirBlob);
-  }
-
-  // 2. Add Emoji Action Snapshots
-  emojiSnapshots.forEach((snap, idx) => {
-    const cleanName = snap.emojiName.replace(/[^a-zA-Z0-9]/g, "_") || "expression";
-    const num = String(idx + 2).padStart(2, "0");
-    zip.file(`${num}_Emoji_${cleanName}_${snap.score}pts.jpg`, snap.blob);
-  });
-
-  // 3. Add text souvenir summary certificate
-  const dateStr = new Date().toLocaleString();
-  const summaryText = `=====================================================
-✨ OFFICIAL EMOJI FACE CHALLENGE SOUVENIR PACKAGE ✨
-=====================================================
-
-Player Name: ${playerName}
-Final Score: ${finalScore} PTS
-Date / Time: ${dateStr}
-Total Emoji Action Snaps: ${emojiSnapshots.length}
-
-Breakdown:
-${emojiSnapshots.map((s, i) => `  ${i + 1}. ${s.emoji} ${s.emojiName} (${s.roundName}): ${s.score} PTS`).join("\n")}
-
-Thank you for playing the Emoji Face Challenge!
-Share your moments with friends on WhatsApp & Instagram.
-=====================================================`;
-
-  zip.file("Souvenir_Certificate_Info.txt", summaryText);
-
-  return await zip.generateAsync({ type: "blob" });
 }

@@ -35,7 +35,10 @@ export const GetReadyOverlay: React.FC<GetReadyOverlayProps> = ({
 }) => {
   const [count, setCount] = useState<number>(seconds);
   const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     // Play countdown audio

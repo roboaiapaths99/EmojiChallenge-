@@ -1,6 +1,41 @@
 @import "./styles/tokens.css";
 @import "./game/GameArena.css";
 
+@keyframes efc-screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mode-select-page,
+.player-setup-page,
+.rules-page,
+.result-page,
+.photo-screen-page,
+.qr-page,
+.thank-you-page,
+.camera-setup-page {
+  animation: efc-screen-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-select-page,
+  .player-setup-page,
+  .rules-page,
+  .result-page,
+  .photo-screen-page,
+  .qr-page,
+  .thank-you-page,
+  .camera-setup-page {
+    animation: none !important;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;

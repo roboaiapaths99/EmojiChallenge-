@@ -26,7 +26,9 @@ export interface UseCameraReturn {
   savePreferredDevice: () => void;
 }
 
-export function useCamera(): UseCameraReturn {
+export function useCamera(
+  externalVideoRef?: React.RefObject<HTMLVideoElement | null>
+): UseCameraReturn {
   const [devices, setDevices] = useState<CameraDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(() => {
     return localStorage.getItem(LOCAL_STORAGE_KEY_DEVICE_ID) || "";
@@ -56,15 +58,18 @@ export function useCamera(): UseCameraReturn {
   const activeStreamResultRef = useRef<CameraStreamResult | null>(null);
 
   // Hook video frame callbacks to track real arrival rate
-  const onVideoFrameCallback = useCallback(() => {
-    frameCountRef.current += 1;
-    const v = videoRef.current;
-    if (v && "requestVideoFrameCallback" in v) {
-      v.requestVideoFrameCallback(onVideoFrameCallback);
-    }
-  }, []);
+  const onVideoFrameCallback = useCallback(
+    function handleVideoFrame() {
+      frameCountRef.current += 1;
+      const v = externalVideoRef?.current || videoRef.current;
+      if (v && "requestVideoFrameCallback" in v) {
+        v.requestVideoFrameCallback(handleVideoFrame);
+      }
+    },
+    [externalVideoRef]
+  );
 
-  // FPS measurement and automatic video frame callback attachment when videoRef mounts
+  // FPS measurement and automatic video frame callback attachment when video mounts
   useEffect(() => {
     let animId: number;
     let isRunning = true;
@@ -73,7 +78,7 @@ export function useCamera(): UseCameraReturn {
     const measureLoop = () => {
       if (!isRunning) return;
 
-      const v = videoRef.current;
+      const v = externalVideoRef?.current || videoRef.current;
       if (v && v !== hookedVideoRef.current && "requestVideoFrameCallback" in v) {
         hookedVideoRef.current = v;
         v.requestVideoFrameCallback(onVideoFrameCallback);
@@ -98,7 +103,7 @@ export function useCamera(): UseCameraReturn {
       isRunning = false;
       cancelAnimationFrame(animId);
     };
-  }, [onVideoFrameCallback]);
+  }, [onVideoFrameCallback, externalVideoRef]);
 
   const attachStreamToVideo = useCallback((newStream: MediaStream) => {
     if (videoRef.current) {
@@ -187,7 +192,10 @@ export function useCamera(): UseCameraReturn {
 
   // Attempt camera initialization on mount
   useEffect(() => {
-    requestPermission().catch(() => {});
+    const id = window.setTimeout(() => {
+      requestPermission().catch(() => {});
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [requestPermission]);
 
   const selectDevice = useCallback(
@@ -246,13 +254,14 @@ export function useCamera(): UseCameraReturn {
   }, [selectedDeviceId, startSelectedCamera]);
 
   const attemptReconnectRef = useRef(attemptReconnect);
-  attemptReconnectRef.current = attemptReconnect;
-
   const refreshDeviceListRef = useRef(refreshDeviceList);
-  refreshDeviceListRef.current = refreshDeviceList;
-
   const isDisconnectedRef = useRef(isDisconnected);
-  isDisconnectedRef.current = isDisconnected;
+
+  useEffect(() => {
+    attemptReconnectRef.current = attemptReconnect;
+    refreshDeviceListRef.current = refreshDeviceList;
+    isDisconnectedRef.current = isDisconnected;
+  }, [attemptReconnect, refreshDeviceList, isDisconnected]);
 
   // Subscribe to disconnect and devicechange events ONCE on mount
   useEffect(() => {

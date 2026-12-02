@@ -42,7 +42,8 @@ export type GameState =
   | "THANK_YOU";
 
 export const App: React.FC = () => {
-  const camera = useCamera();
+  const masterVideoRef = React.useRef<HTMLVideoElement | null>(null);
+  const camera = useCamera(masterVideoRef);
   // Start directly on ATTRACT screen without camera calibration blocking
   const [gameState, setGameState] = useState<GameState>("ATTRACT");
   const [gameMode, setGameMode] = useState<GameMode>("single");
@@ -58,8 +59,6 @@ export const App: React.FC = () => {
   const [composedPhoto, setComposedPhoto] = useState<PhotoCompositionResult | null>(null);
   const [uploadInfo, setUploadInfo] = useState<any>(undefined);
 
-  const masterVideoRef = React.useRef<HTMLVideoElement | null>(null);
-
   React.useEffect(() => {
     if (masterVideoRef.current && camera.stream) {
       masterVideoRef.current.muted = true;
@@ -72,11 +71,18 @@ export const App: React.FC = () => {
     }
   }, [camera.stream]);
 
-  // Real-time face tracking pipeline attached to permanent decoding video
+  // Real-time face tracking pipeline attached to permanent decoding video.
+  // Detailed per-frame React state (landmarks/metrics) only syncs when Setup/Diagnostics/Admin need it.
+  const syncDetailedVision =
+    showDiagnostics ||
+    showAdmin ||
+    gameState === "SETUP" ||
+    gameState === "PLAYER_SETUP";
   const faceTracking = useFaceTracking(
     masterVideoRef,
     gameMode,
-    camera.diagnostics.isLive
+    camera.diagnostics.isLive,
+    syncDetailedVision
   );
 
   // Keyboard shortcuts:
@@ -112,38 +118,58 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [gameState]);
 
-  // Reset scores for a new session
-  // Random emoji selector for dynamic, replayable gameplay
-  const selectRandomSessionProfiles = () => {
-    const r1Pool = DEFAULT_PROFILES.filter((p) =>
-      ["smile", "surprised", "laugh", "tongue", "heart_eyes"].includes(p.id)
-    );
-    const r1 = r1Pool[Math.floor(Math.random() * r1Pool.length)] || DEFAULT_PROFILES[0];
+  const lastCoreEmojiIdsRef = React.useRef<Set<string>>(new Set());
 
-    const r2Pool = DEFAULT_PROFILES.filter(
-      (p) => p.id !== r1.id && ["wink", "angry", "shocked", "pleading", "thinking", "wink_tongue", "surprised"].includes(p.id)
-    );
-    const r2 = r2Pool[Math.floor(Math.random() * r2Pool.length)] || DEFAULT_PROFILES[1];
-
-    const remaining = DEFAULT_PROFILES.filter((p) => p.id !== r1.id && p.id !== r2.id);
-    const shuffled = [...remaining].sort(() => 0.5 - Math.random());
-    const r3 = shuffled.slice(0, 4);
-    if (r3.length < 4) {
-      DEFAULT_PROFILES.forEach((p) => {
-        if (r3.length < 4 && !r3.some((x) => x.id === p.id)) {
-          r3.push(p);
-        }
-      });
+  // Unbiased Fisher-Yates shuffle
+  const shuffleProfiles = <T,>(items: T[]): T[] => {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
+    return arr;
+  };
 
-    const r4 = [...DEFAULT_PROFILES].sort(() => 0.5 - Math.random());
+  // Random emoji selector ensuring NO duplicate emojis within a game (R1–R4)
+  // and avoiding repeating the previous game's R1–R3 emojis for back-to-back players.
+  const selectRandomSessionProfiles = (avoidIds: Set<string> = new Set()) => {
+    const pickFromPool = (poolIds: string[], usedInGame: Set<string>) => {
+      const allInPool = DEFAULT_PROFILES.filter(
+        (p) => poolIds.includes(p.id) && !usedInGame.has(p.id)
+      );
+      const freshPool = allInPool.filter((p) => !avoidIds.has(p.id));
+      const candidates = freshPool.length > 0 ? freshPool : allInPool;
+      const fallback = DEFAULT_PROFILES.filter((p) => !usedInGame.has(p.id));
+      const source = candidates.length > 0 ? candidates : fallback;
+      return source[Math.floor(Math.random() * source.length)] || DEFAULT_PROFILES[0];
+    };
+
+    const usedInGame = new Set<string>();
+
+    const r1 = pickFromPool(["smile", "surprised", "laugh", "tongue", "heart_eyes"], usedInGame);
+    usedInGame.add(r1.id);
+
+    const r2 = pickFromPool(
+      ["wink", "angry", "shocked", "pleading", "thinking", "wink_tongue", "surprised"],
+      usedInGame
+    );
+    usedInGame.add(r2.id);
+
+    const remainingForR3 = DEFAULT_PROFILES.filter((p) => !usedInGame.has(p.id));
+    const freshForR3 = remainingForR3.filter((p) => !avoidIds.has(p.id));
+    const r3Pool = shuffleProfiles(freshForR3.length >= 4 ? freshForR3 : remainingForR3);
+    const r3 = r3Pool.slice(0, 4);
+    for (const p of r3) usedInGame.add(p.id);
+
+    // Round 4 (Hunt) only shows emojis not already played in Rounds 1–3
+    const r4 = shuffleProfiles(DEFAULT_PROFILES.filter((p) => !usedInGame.has(p.id)));
 
     return { r1, r2, r3, r4 };
   };
 
-  const [sessionProfiles, setSessionProfiles] = useState(selectRandomSessionProfiles);
+  const [sessionProfiles, setSessionProfiles] = useState(() => selectRandomSessionProfiles());
 
-  // Reset scores and roll fresh random emojis for every new session
+  // Reset scores and roll fresh non-repeating emojis for every new session
   const resetSession = (mode: GameMode) => {
     setGameMode(mode);
     setRounds([]);
@@ -153,7 +179,13 @@ export const App: React.FC = () => {
     setUploadInfo(undefined);
     setEmojiPhotos([]);
     setPlayerName("");
-    setSessionProfiles(selectRandomSessionProfiles());
+    const next = selectRandomSessionProfiles(lastCoreEmojiIdsRef.current);
+    lastCoreEmojiIdsRef.current = new Set([
+      next.r1.id,
+      next.r2.id,
+      ...next.r3.map((p) => p.id),
+    ]);
+    setSessionProfiles(next);
   };
 
   const p1Total = p1Scores.reduce((a, b) => a + b, 0);
@@ -176,6 +208,7 @@ export const App: React.FC = () => {
       {/* 2. ATTRACT */}
       {gameState === "ATTRACT" && (
         <AttractScreen
+          stream={camera.stream}
           onStart={() => {
             if (!camera.stream) {
               camera.requestPermission();
@@ -404,14 +437,14 @@ export const App: React.FC = () => {
         playsInline
         muted
         autoPlay
-        width={1280}
-        height={720}
+        width={640}
+        height={480}
         style={{
           position: "fixed",
           top: "-9999px",
           left: "-9999px",
-          width: "1280px",
-          height: "720px",
+          width: "640px",
+          height: "480px",
           opacity: 0.001,
           pointerEvents: "none",
           zIndex: -999,

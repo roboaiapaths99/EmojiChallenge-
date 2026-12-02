@@ -9,9 +9,11 @@ import {
 } from "@emoji-face-challenge/expression-engine";
 import { GetReadyOverlay } from "../game/GetReadyOverlay";
 import { LiveCameraPanel } from "../game/LiveCameraPanel";
+import { TargetProgressRing } from "../game/TargetProgressRing";
 import { getEmojiHint } from "../game/emojiHints";
 import { captureEmojiSnapshot, type EmojiSnapshot } from "../photo/emojiSnapshotCapture";
 import { FullscreenButton } from "../ui/FullscreenButton";
+import { MuteButton } from "../ui/MuteButton";
 import { sound } from "../game/soundEffects";
 import "./RoundScreen.css";
 
@@ -74,6 +76,7 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
 
   // Refs keep the animation loop free of stale closures
   const timeLeftRef = useRef(totalMs);
+  const timerFillRef = useRef<HTMLDivElement | null>(null);
   const p1BestRef = useRef(0);
   const p2BestRef = useRef(0);
   const isCompleteRef = useRef(false);
@@ -124,10 +127,16 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
       const delta = Math.min(100, now - last); // clamp tab-switch jumps
       last = now;
 
-      const { assignment: a } = faceRef.current;
+      const a = faceRef.current.latestAssignmentRef.current;
 
       if (a.canScore) {
         timeLeftRef.current = Math.max(0, timeLeftRef.current - delta);
+
+        // 60fps GPU-composited timer bar update without React layout thrashing
+        if (timerFillRef.current) {
+          const ratio = Math.max(0, Math.min(1, timeLeftRef.current / totalMs));
+          timerFillRef.current.style.transform = `scaleX(${ratio})`;
+        }
 
         const p1 = a.players.find((p) => p.id === "p1");
         const p2 = a.players.find((p) => p.id === "p2");
@@ -163,8 +172,8 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
           sound.playMatchSound();
         }
 
-        // Throttled UI state updates (~30fps React sync) prevents React render lag and keeps 60fps video buttery smooth
-        if (now - lastUiUpdateRef.current >= 35 || timeLeftRef.current <= 0) {
+        // Throttled UI state updates (~8fps React sync) keeps timer/score text fresh without layout thrashing
+        if (now - lastUiUpdateRef.current >= 120 || timeLeftRef.current <= 0) {
           lastUiUpdateRef.current = now;
           setTimeLeftMs(timeLeftRef.current);
           setP1Live(p1Score);
@@ -201,6 +210,8 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
   const p1Pass = p1Live >= profile.threshold;
   const p2Pass = p2Live >= profile.threshold;
   const isMatching = p1Pass || (mode === "two" && p2Pass);
+  const bestLive = mode === "two" ? Math.max(p1Live, p2Live) : p1Live;
+  const ringProgress = Math.min(100, Math.round((bestLive / profile.threshold) * 100));
   const hint = getEmojiHint(profile.id);
 
   const statusClass = p1Pass ? "success" : p1Live >= WARM_SCORE ? "warm" : "idle";
@@ -235,10 +246,16 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
           </span>
           <div className="ga-timer-track">
             <div
+              ref={timerFillRef}
               className={`ga-timer-fill ${isCritical ? "is-critical" : ""}`}
-              style={{ width: `${progressPct}%` }}
+              style={{
+                width: "100%",
+                transform: `scaleX(${progressPct / 100})`,
+                transformOrigin: "left center",
+              }}
             />
           </div>
+          <MuteButton className="ga-skip-btn" />
           <FullscreenButton className="ga-skip-btn" />
           <button
             id="round-skip-btn"
@@ -259,9 +276,11 @@ export const RoundScreen: React.FC<RoundScreenProps> = ({
               <span className="ga-eyebrow">🎯 MAKE THIS FACE</span>
               <span className="ga-goal-badge">GOAL {profile.threshold}%</span>
             </div>
-            <div className="ga-target-emoji" role="img" aria-label={profile.name}>
-              {profile.emoji}
-            </div>
+            <TargetProgressRing progress={ringProgress} isMatching={isMatching}>
+              <div className="ga-target-emoji" role="img" aria-label={profile.name}>
+                {profile.emoji}
+              </div>
+            </TargetProgressRing>
             <h3 className="ga-target-name">{profile.name}</h3>
             <p className="ga-hint">💡 {hint}</p>
             <div className={`ga-status ${statusClass}`}>{statusText}</div>

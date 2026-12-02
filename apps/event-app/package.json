@@ -13,7 +13,6 @@
     "@emoji-face-challenge/expression-engine": "*",
     "@emoji-face-challenge/shared-types": "*",
     "@mediapipe/tasks-vision": "^1.0.1",
-    "jszip": "^3.10.2",
     "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

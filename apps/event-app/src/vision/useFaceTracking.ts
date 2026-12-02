@@ -23,6 +23,8 @@ export interface UseFaceTrackingReturn {
   metrics: VisionMetrics;
   assignment: PlayerAssignmentResult;
   processedFaces: ProcessedFace[];
+  latestAssignmentRef: React.RefObject<PlayerAssignmentResult>;
+  latestFacesRef: React.RefObject<ProcessedFace[]>;
   isReady: boolean;
   error: string | null;
 }
@@ -38,7 +40,8 @@ const UI_SYNC_INTERVAL_MS = 60;
 export function useFaceTracking(
   videoRef: React.RefObject<HTMLVideoElement | null>,
   mode: GameMode = "single",
-  isActive: boolean = true
+  isActive: boolean = true,
+  syncDetailedState: boolean = false
 ): UseFaceTrackingReturn {
   const [isReady, setIsReady] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export function useFaceTracking(
   const lastInferenceTimeRef = useRef<number>(0);
   const lastUiSyncTimeRef = useRef<number>(0);
   const frameCounterRef = useRef<number>(0);
-  const lastFpsCheckRef = useRef<number>(performance.now());
+  const lastFpsCheckRef = useRef<number>(0);
   const rollingInferenceTimeRef = useRef<number[]>([]);
 
   // Downscaled offscreen canvas for hardware-accelerated low-latency scaling
@@ -75,9 +78,14 @@ export function useFaceTracking(
 
   // Keep latest tracking state in refs to avoid recreating callbacks
   const modeRef = useRef<GameMode>(mode);
+  const syncDetailedRef = useRef<boolean>(syncDetailedState);
   const latestFacesRef = useRef<ProcessedFace[]>([]);
   const latestAssignmentRef = useRef<PlayerAssignmentResult>(assignment);
   const calculatedFpsRef = useRef<number>(0);
+
+  useEffect(() => {
+    syncDetailedRef.current = syncDetailedState;
+  }, [syncDetailedState]);
 
   // Immediately reset / re-evaluate player assignment when switching between 1-player and 2-player mode
   useEffect(() => {
@@ -136,7 +144,7 @@ export function useFaceTracking(
   }, []);
 
   // Inference Loop: non-blocking, throttled, low-latency
-  const runVisionLoop = useCallback(() => {
+  const runVisionLoop = useCallback(function visionTick() {
     if (!isRunningRef.current) return;
 
     const video = videoRef.current;
@@ -217,10 +225,15 @@ export function useFaceTracking(
           latestFacesRef.current = faces;
           latestAssignmentRef.current = assignResult;
 
-          // Throttled UI state synchronization to prevent React rendering lag
+          // Sync React state only when status changes (e.g. face lost/found) or when diagnostics/setup UI is visible
+          const statusChanged = assignResult.status !== prevStatus;
+          if (statusChanged) {
+            setAssignment(assignResult);
+          }
+
           if (
-            now - lastUiSyncTimeRef.current >= UI_SYNC_INTERVAL_MS ||
-            assignResult.status !== prevStatus
+            syncDetailedRef.current &&
+            (now - lastUiSyncTimeRef.current >= UI_SYNC_INTERVAL_MS || statusChanged)
           ) {
             lastUiSyncTimeRef.current = now;
 
@@ -230,7 +243,9 @@ export function useFaceTracking(
             );
 
             setProcessedFaces(faces);
-            setAssignment(assignResult);
+            if (!statusChanged) {
+              setAssignment(assignResult);
+            }
             setMetrics({
               inferenceTimeMs: avgInference,
               visionFps: calculatedFpsRef.current,
@@ -247,12 +262,13 @@ export function useFaceTracking(
     }
 
     if (isRunningRef.current) {
-      requestAnimationFrame(runVisionLoop);
+      requestAnimationFrame(visionTick);
     }
   }, [videoRef]);
 
   useEffect(() => {
     if (isReady && isActive) {
+      lastFpsCheckRef.current = performance.now();
       isRunningRef.current = true;
       requestAnimationFrame(runVisionLoop);
     } else {
@@ -270,6 +286,8 @@ export function useFaceTracking(
     metrics,
     assignment,
     processedFaces,
+    latestAssignmentRef,
+    latestFacesRef,
     isReady,
     error,
   };

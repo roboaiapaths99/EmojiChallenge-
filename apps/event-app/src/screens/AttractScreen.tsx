@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FullscreenButton } from "../ui/FullscreenButton";
+import { MuteButton } from "../ui/MuteButton";
+import { loadBrandLogo } from "../photo/logoLoader";
+import { getFaceLandmarker } from "../vision/landmarker";
 import "./AttractScreen.css";
 
 interface AttractScreenProps {
+  stream?: MediaStream | null;
   onStart: () => void;
   onOpenSettings: () => void;
   onOpenAdmin?: () => void;
@@ -11,13 +15,30 @@ interface AttractScreenProps {
 const HERO_EMOJIS = ["😀", "🤩", "😜", "😮", "😎", "😆", "🥳", "🔥"];
 
 export const AttractScreen: React.FC<AttractScreenProps> = ({
+  stream,
   onStart,
   onOpenSettings,
   onOpenAdmin,
 }) => {
   const [emojiIndex, setEmojiIndex] = useState(0);
+  const mirrorVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
+    const v = mirrorVideoRef.current;
+    if (v && stream) {
+      v.muted = true;
+      v.playsInline = true;
+      if (v.srcObject !== stream) {
+        v.srcObject = stream;
+      }
+      v.play().catch(() => {});
+    }
+  }, [stream]);
+
+  useEffect(() => {
+    loadBrandLogo().catch(() => {});
+    getFaceLandmarker().catch(() => {});
+
     const timer = setInterval(() => {
       setEmojiIndex((prev) => (prev + 1) % HERO_EMOJIS.length);
     }, 1400);
@@ -26,7 +47,30 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
 
   return (
     <div className="attract-page">
+      {stream && (
+        <div className="attract-mirror-backdrop" aria-hidden="true">
+          <video
+            ref={mirrorVideoRef}
+            className="attract-mirror-video"
+            playsInline
+            muted
+            autoPlay
+          />
+          <div className="attract-mirror-scrim" />
+        </div>
+      )}
       <div className="attract-operator-corner" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+        <MuteButton
+          style={{
+            padding: "8px 16px",
+            backgroundColor: "var(--surface)",
+            border: "2px solid var(--line)",
+            borderRadius: "var(--radius-full)",
+            fontSize: "13px",
+            fontWeight: 700,
+            color: "var(--ink-2)",
+          }}
+        />
         <FullscreenButton
           style={{
             padding: "8px 16px",

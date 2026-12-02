@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { GameMode, EmojiProfile } from "@emoji-face-challenge/shared-types";
 import type { UseFaceTrackingReturn } from "../vision/useFaceTracking";
 import {
@@ -8,8 +8,10 @@ import {
 } from "@emoji-face-challenge/expression-engine";
 import { GetReadyOverlay } from "../game/GetReadyOverlay";
 import { LiveCameraPanel } from "../game/LiveCameraPanel";
+import { TargetProgressRing } from "../game/TargetProgressRing";
 import { captureEmojiSnapshot, type EmojiSnapshot } from "../photo/emojiSnapshotCapture";
 import { FullscreenButton } from "../ui/FullscreenButton";
+import { MuteButton } from "../ui/MuteButton";
 import { sound } from "../game/soundEffects";
 import "./HuntScreen.css";
 
@@ -65,20 +67,36 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<AIPredictionResult | null>(null);
   const [holdingId, setHoldingId] = useState<string | null>(null);
+  const [holdProgressById, setHoldProgressById] = useState<Record<string, number>>({});
 
   const matchedP1 = useRef<Set<string>>(new Set());
   const matchedP2 = useRef<Set<string>>(new Set());
   const holdP1 = useRef<HoldState>({ id: null, since: 0 });
   const holdP2 = useRef<HoldState>({ id: null, since: 0 });
   const timeLeftRef = useRef(durationMs);
+  const timerFillRef = useRef<HTMLDivElement | null>(null);
   const isFinishedRef = useRef(false);
   const lastAiUiRef = useRef(0);
   const lastUiUpdateRef = useRef(0);
   const huntSnapshotsRef = useRef<EmojiSnapshot[]>([]);
   const faceRef = useRef(faceTracking);
-  faceRef.current = faceTracking;
   const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
+  const playerNameRef = useRef(playerName);
+  const videoRefLatest = useRef(videoRef);
+
+  useEffect(() => {
+    faceRef.current = faceTracking;
+    onCompleteRef.current = onComplete;
+    playerNameRef.current = playerName;
+    videoRefLatest.current = videoRef;
+  }, [faceTracking, onComplete, playerName, videoRef]);
+
+  const foundIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const m of p1Matches) ids.add(m.id);
+    for (const m of p2Matches) ids.add(m.id);
+    return ids;
+  }, [p1Matches, p2Matches]);
 
   const { assignment } = faceTracking;
   const isPaused = isPlaying && !assignment.canScore;
@@ -127,12 +145,18 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
       const delta = Math.min(100, now - last);
       last = now;
 
-      const { assignment: a } = faceRef.current;
+      const a = faceRef.current.latestAssignmentRef.current;
 
       if (a.canScore) {
         timeLeftRef.current = Math.max(0, timeLeftRef.current - delta);
 
-        if (now - lastUiUpdateRef.current >= 40 || timeLeftRef.current <= 0) {
+        // 60fps GPU-composited timer bar update
+        if (timerFillRef.current) {
+          const ratio = Math.max(0, Math.min(1, timeLeftRef.current / durationMs));
+          timerFillRef.current.style.transform = `scaleX(${ratio})`;
+        }
+
+        if (now - lastUiUpdateRef.current >= 120 || timeLeftRef.current <= 0) {
           lastUiUpdateRef.current = now;
           setTimeLeftMs(timeLeftRef.current);
         }
@@ -146,7 +170,6 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
             setPrediction(predictEmojiExpression(p1.face.blendshapes, profiles, p1.face.quality));
           }
           const m = evaluate(p1.face.blendshapes, p1.face.quality, holdP1, matchedP1, now);
-          setHoldingId(holdP1.current.id);
           if (m) {
             sound.playHuntFoundSound();
             const item: MatchedItem = {
@@ -159,7 +182,7 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
             setP1Matches((prev) => [...prev, item]);
             setToast(`${mode === "two" ? "P1 " : ""}FOUND ${item.emoji} +${POINTS_PER_FIND}`);
 
-            const v = videoRef?.current;
+            const v = videoRefLatest.current?.current;
             if (v && v.videoWidth > 0) {
               captureEmojiSnapshot({
                 video: v,
@@ -167,7 +190,7 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
                 emojiName: m.profile.name,
                 roundName: `Hunt: ${m.profile.name}`,
                 score: m.score,
-                playerName: playerName || "Player 1",
+                playerName: playerNameRef.current || "Player 1",
               })
                 .then((snap) => huntSnapshotsRef.current.push(snap))
                 .catch((e) => console.warn("Hunt snapshot capture error:", e));
@@ -191,6 +214,23 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
           }
         }
 
+        const nextHoldMap: Record<string, number> = {};
+        if (holdP1.current.id) {
+          nextHoldMap[holdP1.current.id] = Math.min(
+            100,
+            Math.round(((now - holdP1.current.since) / HOLD_TO_UNLOCK_MS) * 100)
+          );
+        }
+        if (mode === "two" && holdP2.current.id) {
+          const p2Pct = Math.min(
+            100,
+            Math.round(((now - holdP2.current.since) / HOLD_TO_UNLOCK_MS) * 100)
+          );
+          nextHoldMap[holdP2.current.id] = Math.max(nextHoldMap[holdP2.current.id] ?? 0, p2Pct);
+        }
+        setHoldingId(holdP1.current.id || (mode === "two" ? holdP2.current.id : null));
+        setHoldProgressById(nextHoldMap);
+
         if (timeLeftRef.current <= 0) {
           isFinishedRef.current = true;
           sound.playRoundCompleteSound();
@@ -210,7 +250,7 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
 
     animId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animId);
-  }, [isPlaying, profiles, mode]);
+  }, [isPlaying, profiles, mode, durationMs]);
 
   const p1Score = p1Matches.length * POINTS_PER_FIND;
   const p2Score = p2Matches.length * POINTS_PER_FIND;
@@ -243,10 +283,16 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
           </span>
           <div className="ga-timer-track">
             <div
+              ref={timerFillRef}
               className={`ga-timer-fill ${isCritical ? "is-critical" : ""}`}
-              style={{ width: `${progressPct}%` }}
+              style={{
+                width: "100%",
+                transform: `scaleX(${progressPct / 100})`,
+                transformOrigin: "left center",
+              }}
             />
           </div>
+          <MuteButton className="ga-skip-btn" />
           <FullscreenButton className="ga-skip-btn" />
           <button
             id="hunt-skip-btn"
@@ -283,15 +329,23 @@ export const HuntScreen: React.FC<HuntScreenProps> = ({
             <h3 className="ga-eyebrow hunt-catalog-title">💡 TRY THESE FACES</h3>
             <div className="hunt-grid">
               {profiles.map((p) => {
-                const isFound = matchedP1.current.has(p.id) || matchedP2.current.has(p.id);
-                const isHolding = holdingId === p.id;
+                const isFound = foundIds.has(p.id);
+                const tileHoldProgress = holdProgressById[p.id] ?? 0;
+                const isHolding = tileHoldProgress > 0;
                 return (
                   <div
                     key={p.id}
                     className={`hunt-tile ${isFound ? "is-found" : ""} ${isHolding ? "is-holding" : ""}`}
                     title={p.name}
                   >
-                    <span className="hunt-tile-emoji">{p.emoji}</span>
+                    <TargetProgressRing
+                      progress={isFound ? 100 : tileHoldProgress}
+                      isMatching={isFound}
+                      size={56}
+                      strokeWidth={4}
+                    >
+                      <span className="hunt-tile-emoji">{p.emoji}</span>
+                    </TargetProgressRing>
                     <span className="hunt-tile-name">{p.name}</span>
                     {isFound && <span className="hunt-tile-check">✓</span>}
                   </div>

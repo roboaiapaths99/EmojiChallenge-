@@ -71,6 +71,13 @@ def render_claim_html(
         emoji_cards_html += f"""
         <div class="emoji-snap-item">
           <img src="{ep_preview}" alt="{ep_name}" class="emoji-snap-img" />
+          <a
+            href="/api/photos/token/{safe_token}/emoji/{idx}"
+            download="emoji-{idx + 1}.jpg"
+            class="emoji-snap-save"
+            title="Save photo"
+            aria-label="Save {ep_name}"
+          >⬇ Save</a>
           <div class="emoji-snap-badge">
             <span>{ep_emoji} {ep_name}</span>
             <span class="emoji-snap-score">★ {ep_score}</span>
@@ -232,6 +239,21 @@ def render_claim_html(
     }}
     .emoji-snap-score {{
       color: #fbbf24;
+    }}
+    .emoji-snap-save {{
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 9999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      text-decoration: none;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }}
 
     /* Form Section */

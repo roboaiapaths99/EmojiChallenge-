@@ -8,9 +8,11 @@ import {
 } from "@emoji-face-challenge/expression-engine";
 import { GetReadyOverlay } from "../game/GetReadyOverlay";
 import { LiveCameraPanel } from "../game/LiveCameraPanel";
+import { TargetProgressRing } from "../game/TargetProgressRing";
 import { getEmojiHint } from "../game/emojiHints";
 import { captureEmojiSnapshot, type EmojiSnapshot } from "../photo/emojiSnapshotCapture";
 import { FullscreenButton } from "../ui/FullscreenButton";
+import { MuteButton } from "../ui/MuteButton";
 import { sound } from "../game/soundEffects";
 import "./SpeedScreen.css";
 
@@ -58,6 +60,7 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
 
   const indexRef = useRef(0);
   const timeLeftRef = useRef(perTargetMs);
+  const timerFillRef = useRef<HTMLDivElement | null>(null);
   const p1BestRef = useRef(0);
   const p2BestRef = useRef(0);
   const p1TotalRef = useRef(0);
@@ -67,9 +70,16 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
   const lastUiUpdateRef = useRef(0);
   const speedSnapshotsRef = useRef<EmojiSnapshot[]>([]);
   const faceRef = useRef(faceTracking);
-  faceRef.current = faceTracking;
   const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
+  const playerNameRef = useRef(playerName);
+  const videoRefLatest = useRef(videoRef);
+
+  useEffect(() => {
+    faceRef.current = faceTracking;
+    onCompleteRef.current = onComplete;
+    playerNameRef.current = playerName;
+    videoRefLatest.current = videoRef;
+  }, [faceTracking, onComplete, playerName, videoRef]);
 
   const current = profiles[targetIndex] ?? profiles[0];
   const { assignment } = faceTracking;
@@ -104,7 +114,7 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
       sound.playTargetLockSound();
 
       // Capture action snapshot for this emoji change
-      const v = videoRef?.current;
+      const v = videoRefLatest.current?.current;
       if (v && v.videoWidth > 0 && target) {
         captureEmojiSnapshot({
           video: v,
@@ -112,7 +122,7 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
           emojiName: target.name,
           roundName: `Speed: ${target.name}`,
           score: pts1,
-          playerName: playerName || "Player 1",
+          playerName: playerNameRef.current || "Player 1",
         })
           .then((snap) => {
             speedSnapshotsRef.current.push(snap);
@@ -153,11 +163,17 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
       const delta = Math.min(100, now - last);
       last = now;
 
-      const { assignment: a } = faceRef.current;
+      const a = faceRef.current.latestAssignmentRef.current;
       const profile = profiles[indexRef.current];
 
       if (a.canScore && profile) {
         timeLeftRef.current = Math.max(0, timeLeftRef.current - delta);
+
+        // 60fps GPU-composited timer bar update
+        if (timerFillRef.current) {
+          const ratio = Math.max(0, Math.min(1, timeLeftRef.current / perTargetMs));
+          timerFillRef.current.style.transform = `scaleX(${ratio})`;
+        }
 
         const p1 = a.players.find((p) => p.id === "p1");
         const p2 = a.players.find((p) => p.id === "p2");
@@ -180,8 +196,8 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
           p2BestRef.current = Math.max(p2BestRef.current, r.smoothedScore);
         }
 
-        // Throttled UI state updates (~30fps React sync)
-        if (now - lastUiUpdateRef.current >= 35 || timeLeftRef.current <= 0) {
+        // Throttled UI state updates (~8fps React sync)
+        if (now - lastUiUpdateRef.current >= 120 || timeLeftRef.current <= 0) {
           lastUiUpdateRef.current = now;
           setTargetTimeLeftMs(timeLeftRef.current);
           setP1Live(p1Score);
@@ -243,6 +259,7 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
         </div>
 
         <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <MuteButton className="ga-skip-btn" />
           <FullscreenButton className="ga-skip-btn" />
           <button
             id="speed-skip-btn"
@@ -268,9 +285,17 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
               <span className="ga-goal-badge">GOAL {current.threshold}%</span>
             </div>
 
-            <div key={current.id} className="ga-target-emoji speed-emoji-enter" role="img" aria-label={current.name}>
-              {current.emoji}
-            </div>
+            <TargetProgressRing
+              progress={Math.min(
+                100,
+                Math.round(((mode === "two" ? Math.max(p1Live, p2Live) : p1Live) / current.threshold) * 100)
+              )}
+              isMatching={p1Pass || (mode === "two" && p2Pass)}
+            >
+              <div key={current.id} className="ga-target-emoji speed-emoji-enter" role="img" aria-label={current.name}>
+                {current.emoji}
+              </div>
+            </TargetProgressRing>
             <h3 className="ga-target-name">{current.name}</h3>
             <p className="ga-hint">💡 {getEmojiHint(current.id)}</p>
 
@@ -280,8 +305,13 @@ export const SpeedScreen: React.FC<SpeedScreenProps> = ({
               </span>
               <div className="ga-timer-track">
                 <div
+                  ref={timerFillRef}
                   className={`ga-timer-fill ${isCritical ? "is-critical" : ""}`}
-                  style={{ width: `${progressPct}%` }}
+                  style={{
+                    width: "100%",
+                    transform: `scaleX(${progressPct / 100})`,
+                    transformOrigin: "left center",
+                  }}
                 />
               </div>
             </div>

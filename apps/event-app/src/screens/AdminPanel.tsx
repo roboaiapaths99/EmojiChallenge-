@@ -186,11 +186,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
 
   // Auto-refresh interval (every 4 seconds) to stream live attendee leads
   useEffect(() => {
-    fetchAdminData(false);
+    const initTimer = window.setTimeout(() => {
+      fetchAdminData(false);
+    }, 0);
     const interval = setInterval(() => {
       fetchAdminData(false); // silent background poll
     }, 4000);
-    return () => clearInterval(interval);
+    return () => {
+      window.clearTimeout(initTimer);
+      clearInterval(interval);
+    };
   }, [fetchAdminData]);
 
   // Poll face prediction if tracking is active

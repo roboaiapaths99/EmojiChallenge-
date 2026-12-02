@@ -60,16 +60,18 @@ export const PlayerSetupScreen: React.FC<PlayerSetupScreenProps> = ({
   const isPositionsValid = assignment.canScore;
 
   const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   // Auto-start countdown when players are verified in correct positions
   useEffect(() => {
     if (!isPositionsValid) {
-      setCountdown(null);
-      return;
+      const resetId = window.setTimeout(() => setCountdown(null), 0);
+      return () => window.clearTimeout(resetId);
     }
 
-    setCountdown(3);
+    const startId = window.setTimeout(() => setCountdown(3), 0);
 
     const interval = window.setInterval(() => {
       setCountdown((prev) => {
@@ -83,7 +85,10 @@ export const PlayerSetupScreen: React.FC<PlayerSetupScreenProps> = ({
       });
     }, 1000);
 
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(startId);
+      window.clearInterval(interval);
+    };
   }, [isPositionsValid]);
 
   return (

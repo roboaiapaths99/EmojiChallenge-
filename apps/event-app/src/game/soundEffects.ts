@@ -26,6 +26,10 @@ class SoundEngine {
     this.isMuted = muted;
   }
 
+  public getMuted(): boolean {
+    return this.isMuted;
+  }
+
   /**
    * Countdown tick (3, 2, 1) and GO!
    */

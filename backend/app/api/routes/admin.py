@@ -2,7 +2,6 @@ from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, Depends, Query
 from app.core.database import get_db
 from app.core.security import verify_admin_secret
-from app.services.seed_service import seed_real_event_data
 
 router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(verify_admin_secret)])
 

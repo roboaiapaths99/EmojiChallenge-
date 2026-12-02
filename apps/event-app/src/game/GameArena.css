@@ -3,6 +3,17 @@
    40% left (target + score) | 60% right (large live camera)
    ========================================================================== */
 
+@keyframes ga-screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* ---------- Page & header ---------- */
 .ga-page {
   width: 100%;
@@ -12,6 +23,7 @@
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
+  animation: ga-screen-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   background:
     radial-gradient(circle at 10% 0%, #fff3cf 0%, transparent 42%),
     radial-gradient(circle at 100% 100%, #e3edff 0%, transparent 48%),
@@ -219,6 +231,45 @@
   margin: 4px 0 8px;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.12));
   animation: ga-float 2.6s ease-in-out infinite;
+}
+
+.ga-progress-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0 8px;
+  flex-shrink: 0;
+}
+
+.ga-progress-ring-svg {
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.ga-progress-ring-track {
+  stroke: rgba(15, 23, 42, 0.08);
+}
+
+.ga-progress-ring-fill {
+  transition: stroke-dashoffset 90ms linear, stroke 150ms ease;
+}
+
+.ga-progress-ring.is-matching .ga-progress-ring-fill {
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.45));
+}
+
+.ga-progress-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ga-progress-ring .ga-target-emoji {
+  margin: 0;
+  font-size: clamp(54px, 9.5vh, 96px);
 }
 
 .ga-card.is-matching .ga-target-emoji {
@@ -911,6 +962,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ga-page,
   .ga-target-emoji,
   .ga-ready-preview,
   .ga-status.success,

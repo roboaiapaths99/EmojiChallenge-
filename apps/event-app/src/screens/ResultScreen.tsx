@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import type { GameMode, RoundResult } from "@emoji-face-challenge/shared-types";
 import type { EmojiSnapshot } from "../photo/emojiSnapshotCapture";
 import "./ResultScreen.css";
@@ -32,6 +32,69 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   const starCount =
     p1Total >= 750 ? 5 : p1Total >= 600 ? 4 : p1Total >= 450 ? 3 : p1Total >= 250 ? 2 : 1;
 
+  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const canvas = confettiCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#f59e0b", "#ec4899", "#6366f1", "#10b981", "#3b82f6", "#fbbf24"];
+    const particles = Array.from({ length: 75 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * canvas.height * 0.35,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 2.8 + Math.random() * 4.2,
+      w: 7 + Math.random() * 6,
+      h: 5 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }));
+
+    let animId = 0;
+    const startedAt = performance.now();
+    const DURATION_MS = 3200;
+
+    const render = (now: number) => {
+      const elapsed = now - startedAt;
+      if (elapsed >= DURATION_MS) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+
+      const alpha = elapsed > 2200 ? Math.max(0, 1 - (elapsed - 2200) / 1000) : 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = alpha;
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.04;
+        p.rot += p.vRot;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+
+      animId = requestAnimationFrame(render);
+    };
+
+    animId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(animId);
+  }, []);
+
   // Deduplicate rounds strictly so only 4 rounds ever display
   const uniqueRounds = React.useMemo(() => {
     const seen = new Set<string>();
@@ -47,6 +110,18 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
   return (
     <div className="result-page">
+      <canvas
+        ref={confettiCanvasRef}
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          pointerEvents: "none",
+          zIndex: 50,
+        }}
+      />
       <header className="result-header">
         <span className="brand-tag">CHALLENGE COMPLETE</span>
         <h1 className="result-title">

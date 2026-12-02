@@ -58,7 +58,7 @@ export const QRScreen: React.FC<QRScreenProps> = ({
     };
   }, [effectiveClaimUrl]);
 
-  // Timeout auto-reset (45s)
+  // Inactivity auto-reset (45s): resets if user interacts with the screen
   useEffect(() => {
     if (secondsRemaining <= 0) {
       onDone();
@@ -72,8 +72,12 @@ export const QRScreen: React.FC<QRScreenProps> = ({
     return () => window.clearTimeout(timer);
   }, [secondsRemaining, onDone]);
 
+  const resetInactivity = () => {
+    setSecondsRemaining(45);
+  };
+
   return (
-    <div className="qr-page">
+    <div className="qr-page" onPointerDown={resetInactivity} onKeyDown={resetInactivity}>
       <header className="qr-header">
         <div className="header-left">
           <span className="brand-tag">✨ SOUVENIR {playerName ? `FOR ${playerName.toUpperCase()}` : ""} • {finalScore} PTS</span>

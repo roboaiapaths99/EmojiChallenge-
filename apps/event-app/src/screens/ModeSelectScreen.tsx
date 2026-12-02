@@ -39,16 +39,7 @@ export const ModeSelectScreen: React.FC<ModeSelectScreenProps> = ({
           ← BACK
         </button>
         <span className="brand-pill">EMOJI FACE CHALLENGE</span>
-        <span
-          className="brand-pill"
-          style={{
-            marginLeft: "auto",
-            backgroundColor: "var(--surface)",
-            color: "var(--ink-2)",
-            border: "2px solid var(--line)",
-            fontSize: "12px",
-          }}
-        >
+        <span className="mode-timeout-pill">
           Auto-reset in {secondsRemaining}s
         </span>
       </header>

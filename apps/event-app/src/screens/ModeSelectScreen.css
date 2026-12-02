@@ -15,9 +15,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   border-bottom: 2px solid var(--line);
   background-color: var(--surface);
   flex-shrink: 0;
+}
+
+.mode-timeout-pill {
+  padding: 6px 14px;
+  background-color: var(--surface-alt);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .back-btn {

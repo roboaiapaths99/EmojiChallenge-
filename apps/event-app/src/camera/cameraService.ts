@@ -24,13 +24,13 @@ export interface CameraStreamResult {
   attemptIndex: number;
 }
 
-// Optimized constraint sequence supporting mobile front camera and low-latency HD
+// Optimized constraint sequence supporting USB webcams and low-latency HD without MJPEG bandwidth tearing
 const FALLBACK_LADDER: MediaTrackConstraints[] = [
-  // 1. Front-facing camera @ 720p ideal
+  // 1. Front-facing camera @ 480p (prevents USB 2.0 MJPEG half-frame corruption)
   {
     facingMode: "user",
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
+    width: { ideal: 640 },
+    height: { ideal: 480 },
     frameRate: { ideal: 30, max: 30 },
   },
   // 2. Front-facing camera standard

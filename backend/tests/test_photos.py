@@ -71,3 +71,28 @@ async def test_expired_photo_deletes_file_on_disk(client: AsyncClient):
     expired_resp = await client.get(f"/api/photos/token/{data['token']}")
     assert expired_resp.status_code == 404
     assert storage_service.get_photo_path(photo["storageKey"]) is None
+
+
+@pytest.mark.asyncio
+async def test_download_all_photos_pdf(client: AsyncClient):
+    import io
+    from PIL import Image
+
+    session_id = "test_sess_pdf_1"
+    await client.post("/api/sessions", json={"id": session_id, "mode": "single", "finalScore": 720.0})
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(255, 100, 50)).save(buf, format="JPEG")
+    valid_jpeg = buf.getvalue()
+
+    upload_resp = await client.post(
+        f"/api/sessions/{session_id}/photo",
+        files={"photo": ("pose.jpg", valid_jpeg, "image/jpeg")},
+    )
+    assert upload_resp.status_code == 200
+    token = upload_resp.json()["token"]
+
+    pdf_resp = await client.get(f"/api/photos/token/{token}/download-pdf")
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.headers["content-type"] == "application/pdf"
+    assert pdf_resp.content.startswith(b"%PDF")

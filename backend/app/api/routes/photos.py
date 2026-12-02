@@ -209,6 +209,67 @@ async def download_all_photos_zip(token: str, recipientId: Optional[str] = Query
     )
 
 
+@router.get("/token/{token}/download-pdf")
+@router.get("/{token}/download-pdf")
+async def download_all_photos_pdf(token: str, recipientId: Optional[str] = Query(None)):
+    """
+    Download a single multi-page PDF containing the souvenir pose card + all candid emoji photos (1 photo per page).
+    """
+    import io
+    from PIL import Image
+    from fastapi.responses import Response
+
+    photo = await photo_service.get_photo_by_token(token)
+    if not photo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Download link expired or invalid."
+        )
+
+    image_paths = []
+    main_path = storage_service.get_photo_path(photo["storageKey"])
+    if main_path and main_path.exists():
+        image_paths.append(main_path)
+
+    for ep in photo.get("emojiPhotos", []) or []:
+        ep_key = ep.get("storageKey")
+        if ep_key:
+            ep_path = storage_service.get_photo_path(ep_key)
+            if ep_path and ep_path.exists():
+                image_paths.append(ep_path)
+
+    if not image_paths:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No photo files found on server."
+        )
+
+    pil_images = []
+    for p in image_paths:
+        img = Image.open(p).convert("RGB")
+        pil_images.append(img)
+
+    pdf_buffer = io.BytesIO()
+    pil_images[0].save(
+        pdf_buffer,
+        format="PDF",
+        save_all=True,
+        append_images=pil_images[1:],
+    )
+    for img in pil_images:
+        img.close()
+
+    pdf_buffer.seek(0)
+    if recipientId:
+        await photo_service.mark_downloaded(recipientId)
+
+    return Response(
+        content=pdf_buffer.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="emoji-face-challenge-photos.pdf"'}
+    )
+
+
 @router.get("/token/{token}/emoji/{idx}")
 @router.get("/{token}/emoji/{idx}")
 async def download_single_emoji_photo(token: str, idx: int):

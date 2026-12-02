@@ -406,27 +406,25 @@ def render_claim_html(
 
     <!-- Instant Download Actions (No details required) -->
     <div class="card">
-      <h2 class="form-title">📥 Download Your Photos</h2>
-      <p class="form-desc">Tap below to save your official HD souvenir pose card and all candid emoji snapshots directly to your device.</p>
+      <h2 class="form-title">📥 Save Your Photos</h2>
+      <p class="form-desc">Save all your photos straight to your phone Gallery, or download them all together in one PDF.</p>
 
       <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+        <button
+          type="button"
+          id="saveGalleryBtn"
+          class="submit-btn"
+        >
+          📲 Save All Photos to Gallery ({1 + len(emoji_photos)} Photos)
+        </button>
         <a
-          id="downloadAllLink"
-          href="/api/photos/token/{safe_token}/download-all"
-          download="emoji-face-challenge-all-photos.zip"
+          id="downloadPdfLink"
+          href="/api/photos/token/{safe_token}/download-pdf"
+          download="emoji-face-challenge-photos.pdf"
           class="submit-btn btn-zip"
           style="text-decoration: none;"
         >
-          📦 Download All Photos (ZIP Bundle)
-        </a>
-        <a
-          id="downloadPoseLink"
-          href="/api/photos/token/{safe_token}/download"
-          download="emoji-face-challenge.jpg"
-          class="submit-btn"
-          style="text-decoration: none;"
-        >
-          📸 Download Pose Card (HD)
+          📄 Download All Photos (1 PDF)
         </a>
         <a id="whatsappShareBtn" href="#" target="_blank" class="btn-whatsapp">
           💬 Share Score on WhatsApp
@@ -440,12 +438,84 @@ def render_claim_html(
   </div>
 
   <script>
+    const saveGalleryBtn = document.getElementById("saveGalleryBtn");
     const whatsappShareBtn = document.getElementById("whatsappShareBtn");
     const finalScore = {final_score};
+    const token = "{safe_token}";
+    const emojiCount = {len(emoji_photos)};
+
     const shareText = encodeURIComponent(
       "I scored " + finalScore + " PTS in the Emoji Face Challenge! Check out my official souvenir photo: " + window.location.href
     );
     whatsappShareBtn.href = "https://api.whatsapp.com/send?text=" + shareText;
+
+    function triggerDownload(url, filename) {{
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }}
+
+    saveGalleryBtn.addEventListener("click", async () => {{
+      const originalText = saveGalleryBtn.innerHTML;
+      saveGalleryBtn.disabled = true;
+      saveGalleryBtn.innerHTML = "<span>⏳ Preparing photos...</span>";
+
+      const photoUrls = [
+        {{ url: "/api/photos/token/" + encodeURIComponent(token) + "/download", name: "emoji-pose-card.jpg" }}
+      ];
+      for (let i = 0; i < emojiCount; i++) {{
+        photoUrls.push({{
+          url: "/api/photos/token/" + encodeURIComponent(token) + "/emoji/" + i,
+          name: "emoji-snap-" + (i + 1) + ".jpg"
+        }});
+      }}
+
+      try {{
+        const files = [];
+        for (const item of photoUrls) {{
+          const res = await fetch(item.url);
+          if (res.ok) {{
+            const blob = await res.blob();
+            files.push(new File([blob], item.name, {{ type: "image/jpeg" }}));
+          }}
+        }}
+
+        // Use native mobile Share Sheet ("Save X Images" straight to iOS/Android Gallery) when supported
+        if (files.length > 0 && navigator.canShare && navigator.canShare({{ files }})) {{
+          await navigator.share({{
+            files,
+            title: "Emoji Face Challenge Photos"
+          }});
+          saveGalleryBtn.innerHTML = "✓ Saved / Shared!";
+          setTimeout(() => {{
+            saveGalleryBtn.disabled = false;
+            saveGalleryBtn.innerHTML = originalText;
+          }}, 2500);
+          return;
+        }}
+      }} catch (err) {{
+        // If user cancelled native share sheet, don't force fallback downloads
+        if (err && err.name === "AbortError") {{
+          saveGalleryBtn.disabled = false;
+          saveGalleryBtn.innerHTML = originalText;
+          return;
+        }}
+      }}
+
+      // Fallback (Desktop or browsers without multi-file Web Share): download each JPG sequentially
+      for (let i = 0; i < photoUrls.length; i++) {{
+        triggerDownload(photoUrls[i].url, photoUrls[i].name);
+        if (i < photoUrls.length - 1) {{
+          await new Promise((r) => setTimeout(r, 400));
+        }}
+      }}
+
+      saveGalleryBtn.disabled = false;
+      saveGalleryBtn.innerHTML = originalText;
+    }});
   </script>
 </body>
 </html>"""

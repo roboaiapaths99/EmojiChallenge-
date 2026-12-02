@@ -44,6 +44,16 @@ def validate_mobile(mobile: str) -> str:
     return cleaned
 
 
+def normalize_mobile(mobile: str) -> str:
+    """Strip non-digits and normalize 10-digit mobile number when applicable."""
+    digits = "".join(ch for ch in str(mobile) if ch.isdigit())
+    if len(digits) > 10 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) > 10 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
 def validate_name(name: str) -> str:
     cleaned = name.strip()
     if not cleaned:

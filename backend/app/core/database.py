@@ -33,9 +33,9 @@ class FileCollection:
                 return dict(item)
         return None
 
-    async def find(self, filter_dict: Optional[Dict[str, Any]] = None, sort: Optional[List] = None, limit: Optional[int] = None) -> "FileCursor":
+    async def find(self, filter_dict: Optional[Dict[str, Any]] = None, sort: Optional[List] = None, limit: Optional[int] = None, filter: Optional[Dict[str, Any]] = None) -> "FileCursor":
         res = []
-        filter_dict = filter_dict or {}
+        filter_dict = filter_dict if filter_dict is not None else (filter or {})
         for item in self.items:
             match = True
             for k, v in filter_dict.items():

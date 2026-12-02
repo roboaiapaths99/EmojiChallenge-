@@ -4,7 +4,6 @@ import { useFaceTracking } from "./vision/useFaceTracking";
 import { CameraSetup } from "./screens/CameraSetup";
 import { AttractScreen } from "./screens/AttractScreen";
 import { ModeSelectScreen } from "./screens/ModeSelectScreen";
-import { OTPLoginScreen } from "./screens/OTPLoginScreen";
 import { PlayerSetupScreen } from "./screens/PlayerSetupScreen";
 import { RulesScreen } from "./screens/RulesScreen";
 import { RoundScreen } from "./screens/RoundScreen";
@@ -20,14 +19,12 @@ import { DEFAULT_PROFILES } from "@emoji-face-challenge/expression-engine";
 import type { PhotoCompositionResult } from "./photo/photoCompositor";
 import type { EmojiSnapshot } from "./photo/emojiSnapshotCapture";
 import type { GameMode, RoundResult } from "@emoji-face-challenge/shared-types";
-import type { PlayerAuthData } from "./api/eventApi";
 import "./App.css";
 
 export type GameState =
   | "SETUP"
   | "ATTRACT"
   | "MODE_SELECT"
-  | "OTP_LOGIN"
   | "PLAYER_SETUP"
   | "RULES"
   | "ROUND_1"
@@ -53,7 +50,6 @@ export const App: React.FC = () => {
   const [p2Scores, setP2Scores] = useState<number[]>([0, 0, 0, 0]);
   const [emojiPhotos, setEmojiPhotos] = useState<EmojiSnapshot[]>([]);
   const [playerName, setPlayerName] = useState<string>("");
-  const [playersAuth, setPlayersAuth] = useState<PlayerAuthData[]>([]);
   const [composedPhoto, setComposedPhoto] = useState<PhotoCompositionResult | null>(null);
   const [uploadInfo, setUploadInfo] = useState<any>(undefined);
 
@@ -151,7 +147,6 @@ export const App: React.FC = () => {
     setComposedPhoto(null);
     setUploadInfo(undefined);
     setEmojiPhotos([]);
-    setPlayersAuth([]);
     setPlayerName("");
     setSessionProfiles(selectRandomSessionProfiles());
   };
@@ -192,28 +187,13 @@ export const App: React.FC = () => {
         <ModeSelectScreen
           onSelectMode={(mode) => {
             resetSession(mode);
-            setGameState("OTP_LOGIN");
+            setGameState("PLAYER_SETUP");
           }}
           onBack={() => setGameState("ATTRACT")}
         />
       )}
 
-      {/* 4. OTP MOBILE LOGIN VIA METAREACH SMS (1 Player or 2 Players) */}
-      {gameState === "OTP_LOGIN" && (
-        <OTPLoginScreen
-          mode={gameMode}
-          onSuccess={(players) => {
-            const list: PlayerAuthData[] = [players.p1];
-            if (players.p2) list.push(players.p2);
-            setPlayersAuth(list);
-            setPlayerName(players.p1.name);
-            setGameState("PLAYER_SETUP");
-          }}
-          onBack={() => setGameState("MODE_SELECT")}
-        />
-      )}
-
-      {/* 5. PLAYER SETUP & FRAMING CHECK */}
+      {/* 4. PLAYER SETUP & FRAMING CHECK */}
       {gameState === "PLAYER_SETUP" && (
         <PlayerSetupScreen
           mode={gameMode}
@@ -222,7 +202,7 @@ export const App: React.FC = () => {
           onRequestCamera={camera.requestPermission}
           cameraError={camera.error}
           onReady={() => setGameState("RULES")}
-          onCancel={() => setGameState("OTP_LOGIN")}
+          onCancel={() => setGameState("MODE_SELECT")}
         />
       )}
 
@@ -343,8 +323,8 @@ export const App: React.FC = () => {
           p2Total={p2Total}
           rounds={rounds}
           emojiPhotos={emojiPhotos}
-          p1Name={playersAuth[0]?.name || playerName}
-          p2Name={playersAuth[1]?.name || "Player 2"}
+          p1Name={playerName || "Player 1"}
+          p2Name="Player 2"
           onTakePhoto={() => setGameState("PHOTO_CAPTURE")}
         />
       )}
@@ -359,8 +339,7 @@ export const App: React.FC = () => {
           emojiPhotos={emojiPhotos}
           stream={camera.stream}
           videoRef={masterVideoRef}
-          initialPlayerName={playerName}
-          players={playersAuth}
+          initialPlayerName={playerName || "Challenger"}
           onPhotoReady={(photo, info, pName) => {
             setComposedPhoto(photo);
             setUploadInfo(info);

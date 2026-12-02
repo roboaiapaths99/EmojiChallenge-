@@ -24,6 +24,7 @@ interface AdminStats {
 interface RecipientLead {
   id: string;
   photoId: string;
+  photoToken?: string;
   sessionId?: string;
   name: string;
   mobile: string;
@@ -633,7 +634,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
                     No Attendee Leads Yet
                   </div>
                   <div style={{ color: "#94a3b8", fontSize: "0.88rem", maxWidth: "440px", lineHeight: "1.5", margin: "0 auto 16px" }}>
-                    Real attendee names, mobile numbers, and emails will automatically appear here live as visitors verify their mobile via OTP at the kiosk or claim photos via QR code.
+                    Real attendee names, mobile numbers, and emails will automatically appear here live as visitors claim their souvenir photos via QR code or are manually registered.
                   </div>
                   <button
                     className="admin-action-pill-btn"
@@ -723,7 +724,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
                                 <span className="status-badge-claimed">📸 PHOTO READY</span>
                               ) : (
                                 <span className="status-badge-claimed" style={{ background: "rgba(168, 85, 247, 0.15)", borderColor: "#c084fc", color: "#c084fc" }}>
-                                  🛡️ OTP VERIFIED
+                                  📋 REGISTERED
                                 </span>
                               )}
                             </td>
@@ -780,8 +781,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
                       Single Player
                     </button>
                     <button
-                      className={`admin-filter-pill ${sessionModeFilter === "versus" ? "active" : ""}`}
-                      onClick={() => setSessionModeFilter("versus")}
+                      className={`admin-filter-pill ${sessionModeFilter === "two" ? "active" : ""}`}
+                      onClick={() => setSessionModeFilter("two")}
                     >
                       2-Player Versus
                     </button>
@@ -1071,7 +1072,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
                   <div className="lead-detail-item">
                     <span className="detail-item-label">SOUVENIR STATUS</span>
                     <span className="detail-item-value">
-                      {selectedLead.downloadedAt ? "✓ Downloaded" : selectedLead.photoId ? "📸 Photo Ready" : "🛡️ OTP Verified"}
+                      {selectedLead.downloadedAt ? "✓ Downloaded" : selectedLead.photoId ? "📸 Photo Ready" : "📋 Registered"}
                     </span>
                   </div>
                   <div className="lead-detail-item">
@@ -1081,15 +1082,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
                   <div className="lead-detail-item">
                     <span className="detail-item-label">PHOTO SOUVENIR</span>
                     <span className="detail-item-value" style={{ fontFamily: "monospace" }}>
-                      {selectedLead.photoId ? (
+                      {selectedLead.photoToken ? (
                         <a
-                          href={`/api/photos/token/${selectedLead.photoId}/download`}
+                          href={`${API_BASE}/api/photos/token/${encodeURIComponent(selectedLead.photoToken)}/download`}
                           target="_blank"
                           rel="noreferrer"
                           style={{ color: "#60a5fa" }}
                         >
-                          View Photo ({selectedLead.photoId.slice(0, 12)}…)
+                          Download Photo ({selectedLead.photoId.slice(0, 12)}…)
                         </a>
+                      ) : selectedLead.photoId ? (
+                        <span style={{ color: "#9ca3af" }}>Expired / Unavailable ({selectedLead.photoId.slice(0, 12)}…)</span>
                       ) : (
                         "—"
                       )}

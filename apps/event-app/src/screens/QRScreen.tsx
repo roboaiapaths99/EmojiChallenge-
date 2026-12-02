@@ -26,12 +26,15 @@ export const QRScreen: React.FC<QRScreenProps> = ({
   const [secondsRemaining, setSecondsRemaining] = useState<number>(45);
   const [copied, setCopied] = useState<boolean>(false);
 
-  // Use the backend generated claim URL or fallback to real public live domain
+  // Use the backend generated claim URL or fallback to current origin / public domain
   const effectiveClaimUrl = (() => {
-    if (uploadInfo?.claimUrl && !uploadInfo.claimUrl.includes("localhost") && !uploadInfo.claimUrl.includes("127.0.0.1")) {
+    if (uploadInfo?.claimUrl) {
       return uploadInfo.claimUrl;
     }
     const token = uploadInfo?.token || "preview";
+    if (typeof window !== "undefined" && window.location.origin) {
+      return `${window.location.origin}/claim/${token}`;
+    }
     return `https://api.emojichallenge.technula.com/claim/${token}`;
   })();
 

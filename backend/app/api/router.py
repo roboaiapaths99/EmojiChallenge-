@@ -1,10 +1,9 @@
 from fastapi import APIRouter
-from app.api.routes import health, sessions, photos, events, leaderboard, admin, ai, auth
+from app.api.routes import health, sessions, photos, events, leaderboard, admin, ai
 
 api_router = APIRouter(prefix="/api")
 
 api_router.include_router(health.router)
-api_router.include_router(auth.router)
 api_router.include_router(sessions.router)
 api_router.include_router(photos.router)
 api_router.include_router(events.router)

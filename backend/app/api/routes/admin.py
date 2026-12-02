@@ -88,11 +88,13 @@ async def list_admin_recipients(
         if only_real and not is_real:
             continue
 
-        # Attach session score / mode if missing or zero
-        if "score" not in rec or rec.get("score") == 0:
-            if rec.get("photoId"):
-                photo = await db["photos"].find_one({"id": rec["photoId"]})
-                if photo and photo.get("sessionId"):
+        # Attach photoToken and session score / mode
+        if rec.get("photoId"):
+            photo = await db["photos"].find_one({"id": rec["photoId"]})
+            if photo:
+                if photo.get("plainToken") and photo.get("status") != "expired":
+                    rec["photoToken"] = photo["plainToken"]
+                if ("score" not in rec or rec.get("score") == 0) and photo.get("sessionId"):
                     sess = await db["game_sessions"].find_one({"id": photo["sessionId"]})
                     if sess:
                         rec["score"] = sess.get("finalScore", 0)
@@ -135,7 +137,7 @@ async def delete_admin_recipient(recipient_id: str) -> Dict[str, Any]:
 async def create_admin_recipient(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Manually add an authentic attendee lead from the Admin console."""
     from app.utils.helpers import utc_now_iso, generate_id
-    from app.services.sms_service import sms_service
+    from app.utils.validators import normalize_mobile
     name = (payload.get("name") or "").strip()
     raw_mobile = (payload.get("mobile") or "").strip()
     email = (payload.get("email") or "").strip() or None
@@ -143,7 +145,7 @@ async def create_admin_recipient(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not name or not raw_mobile:
         return {"success": False, "error": "Name and mobile number are required."}
 
-    clean_mobile = sms_service._normalize_mobile(raw_mobile)
+    clean_mobile = normalize_mobile(raw_mobile)
     db = get_db()
 
     existing = await db["photo_recipients"].find_one({"mobile": clean_mobile})

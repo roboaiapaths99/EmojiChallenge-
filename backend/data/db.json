@@ -8,47 +8,124 @@
       "startDate": "2026-10-05T12:15:49.959337+00:00",
       "endDate": "2026-10-08T12:15:49.959337+00:00",
       "createdAt": "2026-10-05T12:15:49.959337+00:00"
-    },
-    {
-      "id": "evt_summit_2026",
-      "name": "Global AI & Innovation Summit 2026",
-      "location": "Convention Arena - Hall 3 Booth #402",
-      "status": "active",
-      "startDate": "2026-10-06T08:53:48.505891+00:00",
-      "endDate": "2026-10-09T08:53:48.505891+00:00",
-      "createdAt": "2026-10-06T08:53:48.505891+00:00"
-    },
-    {
-      "id": "evt_summit_2026",
-      "name": "Global AI & Innovation Summit 2026",
-      "location": "Convention Arena - Hall 3 Booth #402",
-      "status": "active",
-      "startDate": "2026-10-06T08:53:49.582803+00:00",
-      "endDate": "2026-10-09T08:53:49.582803+00:00",
-      "createdAt": "2026-10-06T08:53:49.582803+00:00"
-    },
-    {
-      "id": "evt_summit_2026",
-      "name": "Global AI & Innovation Summit 2026",
-      "location": "Convention Arena - Hall 3 Booth #402",
-      "status": "active",
-      "startDate": "2026-10-06T08:53:50.133932+00:00",
-      "endDate": "2026-10-09T08:53:50.133932+00:00",
-      "createdAt": "2026-10-06T08:53:50.133932+00:00"
-    },
-    {
-      "id": "evt_summit_2026",
-      "name": "Global AI & Innovation Summit 2026",
-      "location": "Convention Arena - Hall 3 Booth #402",
-      "status": "active",
-      "startDate": "2026-10-07T06:28:41.941124+00:00",
-      "endDate": "2026-10-10T06:28:41.941124+00:00",
-      "createdAt": "2026-10-07T06:28:41.941124+00:00"
     }
   ],
   "game_sessions": [],
   "photos": [],
-  "photo_recipients": [],
+  "photo_recipients": [
+    {
+      "id": "rec_9435678907",
+      "photoId": "",
+      "sessionId": "",
+      "name": "dftyguio",
+      "mobile": "9435678907",
+      "email": "fghjkl",
+      "score": 0,
+      "mode": "single",
+      "isReal": true,
+      "isDemo": false,
+      "downloadedAt": null,
+      "createdAt": "2026-11-26T06:14:12.997883+00:00",
+      "status": "OTP Verified"
+    },
+    {
+      "id": "rec_6289470195",
+      "photoId": "",
+      "sessionId": "",
+      "name": "klvnlzcv",
+      "mobile": "6289470195",
+      "email": "hfkjjalskfjlfasd",
+      "score": 0,
+      "mode": "single",
+      "isReal": true,
+      "isDemo": false,
+      "downloadedAt": null,
+      "createdAt": "2026-11-26T06:43:32.696173+00:00",
+      "status": "OTP Verified"
+    },
+    {
+      "id": "rec_6767968208",
+      "photoId": "",
+      "sessionId": "",
+      "name": "t3rorpowiqopro",
+      "mobile": "6767968208",
+      "email": null,
+      "score": 0,
+      "mode": "single",
+      "isReal": true,
+      "isDemo": false,
+      "downloadedAt": null,
+      "createdAt": "2026-11-26T06:44:15.756183+00:00",
+      "status": "OTP Verified"
+    },
+    {
+      "id": "rec_6633353535",
+      "photoId": "",
+      "sessionId": "",
+      "name": "ashsfdakla",
+      "mobile": "6633353535",
+      "email": null,
+      "score": 0,
+      "mode": "single",
+      "isReal": true,
+      "isDemo": false,
+      "downloadedAt": null,
+      "createdAt": "2026-11-26T06:50:31.094508+00:00",
+      "status": "OTP Verified"
+    }
+  ],
   "leaderboard_entries": [],
-  "audit_logs": []
+  "audit_logs": [],
+  "otp_verifications": [
+    {
+      "mobile": "9435678907",
+      "otp": "870701",
+      "recent_otps": [
+        "870701"
+      ],
+      "expires_at": 1795673947.1935446,
+      "attempts": 0,
+      "player_label": "dftyguio"
+    },
+    {
+      "mobile": "0328947019",
+      "otp": "668705",
+      "recent_otps": [
+        "668705"
+      ],
+      "expires_at": 1795675694.7473354,
+      "attempts": 0,
+      "player_label": "klvnlzcv"
+    },
+    {
+      "mobile": "6289470195",
+      "otp": "458425",
+      "recent_otps": [
+        "458425"
+      ],
+      "expires_at": 1795675706.9418464,
+      "attempts": 0,
+      "player_label": "klvnlzcv"
+    },
+    {
+      "mobile": "6767968208",
+      "otp": "564423",
+      "recent_otps": [
+        "564423"
+      ],
+      "expires_at": 1795675749.189599,
+      "attempts": 0,
+      "player_label": "t3rorpowiqopro"
+    },
+    {
+      "mobile": "6633353535",
+      "otp": "112290",
+      "recent_otps": [
+        "112290"
+      ],
+      "expires_at": 1795676126.3379672,
+      "attempts": 0,
+      "player_label": "ashsfdakla"
+    }
+  ]
 }

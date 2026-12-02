@@ -45,3 +45,29 @@ async def test_photo_upload_and_token_lookup(client: AsyncClient):
     # 4. Non-existent token returns 404
     bad_token_resp = await client.get("/api/photos/token/nonexistent_fake_token_123")
     assert bad_token_resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_expired_photo_deletes_file_on_disk(client: AsyncClient):
+    from app.services.photo_service import photo_service
+    from app.services.storage_service import storage_service
+
+    session_id = "test_sess_expire_1"
+    await client.post("/api/sessions", json={"id": session_id, "mode": "single", "finalScore": 500.0})
+
+    dummy_jpeg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xd9"
+    upload_resp = await client.post(
+        f"/api/sessions/{session_id}/photo",
+        files={"photo": ("expire.jpg", dummy_jpeg, "image/jpeg")},
+    )
+    assert upload_resp.status_code == 200
+    data = upload_resp.json()
+    photo = await photo_service.get_photo_by_id(data["photoId"])
+    assert photo is not None
+    assert storage_service.get_photo_path(photo["storageKey"]) is not None
+
+    # Force expiration in DB and trigger lookup
+    await photo_service.update_photo(photo["id"], {"expiresAt": 1})
+    expired_resp = await client.get(f"/api/photos/token/{data['token']}")
+    assert expired_resp.status_code == 404
+    assert storage_service.get_photo_path(photo["storageKey"]) is None

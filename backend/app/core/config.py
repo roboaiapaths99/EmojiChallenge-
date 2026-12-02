@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     APP_NAME: str = "emoji-face-challenge-api"
     HOST: str = "0.0.0.0"
-    PORT: int = 8084
+    PORT: int = 3001
 
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
@@ -56,14 +56,6 @@ class Settings(BaseSettings):
     # Expirations
     PHOTO_EXPIRY_MINUTES: int = 60
     QR_TOKEN_EXPIRY_MINUTES: int = 60
-
-    # SMS & OTP MetaReach Configuration
-    SMS_API_URL: str = "https://sms.metareach.in/vb/apikey.php"
-    METAREACH_API_KEY: str = "bmV02HoEeC8RQh9B"
-    METAREACH_SENDER_ID: str = "AGPKAC"
-    METAREACH_TEMPLATE_ID: str = "1707177071739047190"
-    SMS_PE_ID: str = ""
-    SMS_TE_ID: str = "1707177071739047190"
 
     # Security
     ADMIN_SECRET: str = "dev_admin_secret_key"

@@ -22,8 +22,12 @@ COPY app/ ./app/
 RUN mkdir -p uploads data
 
 # Expose default port
-EXPOSE 8084
+EXPOSE 8085
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:${PORT:-8085}/api/health || exit 1
 
 # Run Uvicorn supporting dynamically assigned $PORT
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8084}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8085}"]
 

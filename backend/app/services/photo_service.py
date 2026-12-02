@@ -45,7 +45,36 @@ class PhotoService:
 
         await self.photo_collection.insert_one(photo_doc)
         logger.info("Created photo '%s' for session '%s' with token hash", photo_id, session_id)
+        await self.cleanup_expired_photos()
         return photo_doc, plain_token
+
+    async def _delete_photo_files(self, photo: Dict[str, Any]) -> None:
+        """Delete main photo and any candid emoji snapshots from storage."""
+        if photo.get("storageKey"):
+            await storage_service.delete_photo(photo["storageKey"])
+        for ep in photo.get("emojiPhotos", []) or []:
+            if ep.get("storageKey"):
+                await storage_service.delete_photo(ep["storageKey"])
+
+    async def cleanup_expired_photos(self) -> int:
+        """Mark expired photos and delete their image files from disk."""
+        now_ms = current_time_ms()
+        cleaned = 0
+        try:
+            cursor = await self.photo_collection.find()
+            all_photos = await cursor.to_list(2000)
+            for p in all_photos:
+                expires_at = p.get("expiresAt", 0)
+                if expires_at and now_ms > expires_at and not p.get("filesDeleted"):
+                    await self._delete_photo_files(p)
+                    await self.photo_collection.update_one(
+                        {"id": p["id"]},
+                        {"$set": {"status": "expired", "filesDeleted": True}},
+                    )
+                    cleaned += 1
+        except Exception as exc:
+            logger.warning("Expired photo cleanup warning: %s", exc)
+        return cleaned
 
     async def update_photo(self, photo_id: str, updates: Dict[str, Any]) -> None:
         await self.photo_collection.update_one({"id": photo_id}, {"$set": updates})
@@ -60,10 +89,11 @@ class PhotoService:
         # Check expiration
         now_ms = current_time_ms()
         if now_ms > photo.get("expiresAt", 0):
-            if photo.get("status") != "expired":
+            if photo.get("status") != "expired" or not photo.get("filesDeleted"):
+                await self._delete_photo_files(photo)
                 await self.photo_collection.update_one(
                     {"id": photo["id"]},
-                    {"$set": {"status": "expired"}}
+                    {"$set": {"status": "expired", "filesDeleted": True}}
                 )
             logger.info("Photo token for '%s' has expired", photo["id"])
             return None
@@ -98,10 +128,10 @@ class PhotoService:
                 score = sess.get("finalScore", 0)
                 mode = sess.get("mode", "single")
 
-        # Check existing recipient by mobile or photoId to prevent duplicate rows
+        # Check existing recipient by mobile (or unlinked placeholder for this photoId)
         existing = await self.recipient_collection.find_one({"mobile": clean_mob})
         if not existing and photo_id:
-            existing = await self.recipient_collection.find_one({"photoId": photo_id})
+            existing = await self.recipient_collection.find_one({"photoId": photo_id, "mobile": ""})
 
         if existing:
             update_data = {

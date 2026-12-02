@@ -62,7 +62,7 @@ async def upload_session_photo(
         try:
             from app.core.database import get_db
             from app.utils.helpers import utc_now_iso
-            from app.services.sms_service import sms_service
+            from app.utils.validators import normalize_mobile
             db = get_db()
             sess = await session_service.get_session(session_id)
             if sess:
@@ -75,7 +75,7 @@ async def upload_session_photo(
                     p_name = p.get("name", "").strip() or sess.get("playerName", "Challenger")
                     p_email = p.get("email") or None
                     if p_mob:
-                        clean_m = sms_service._normalize_mobile(p_mob)
+                        clean_m = normalize_mobile(p_mob)
                         existing_lead = await db["photo_recipients"].find_one({"mobile": clean_m})
                         if existing_lead:
                             up_data = {

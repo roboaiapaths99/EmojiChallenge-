@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadBrandLogo, drawBrandLogoBadge } from "./logoLoader";
 
 export interface EmojiSnapshot {
   id: string;
@@ -80,7 +81,7 @@ export async function captureEmojiSnapshot(params: {
   ctx.fillRect(0, height - 180, width, 180);
 
   // 3. Top Header Bar
-  // Left: Event branding pill
+  // Left: Event branding pill + Round pill below it
   ctx.fillStyle = "#fbbf24";
   ctx.beginPath();
   ctx.roundRect(24, 24, 230, 44, 22);
@@ -90,21 +91,24 @@ export async function captureEmojiSnapshot(params: {
   ctx.font = "900 16px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.fillText("✨ EMOJI CHALLENGE", 42, 52);
 
-  // Right: Round pill
   ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
   ctx.beginPath();
-  ctx.roundRect(width - 200, 24, 176, 44, 22);
+  ctx.roundRect(24, 78, 190, 36, 18);
   ctx.fill();
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = "bold 14px -apple-system, BlinkMacSystemFont, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(roundName.toUpperCase(), width - 112, 52);
+  ctx.fillText(roundName.toUpperCase().slice(0, 18), 119, 101);
   ctx.textAlign = "left";
 
-  // 4. Large Target Emoji Floating Stamp (Top Right)
-  ctx.font = "72px -apple-system, sans-serif";
-  ctx.fillText(emoji, width - 110, 150);
+  // Top-Right: Technula brand logo badge
+  const brandLogo = await loadBrandLogo();
+  drawBrandLogoBadge(ctx, brandLogo, width - 220 - 24, 24, 220, 62);
+
+  // 4. Large Target Emoji Floating Stamp (Top Right, below logo)
+  ctx.font = "68px -apple-system, sans-serif";
+  ctx.fillText(emoji, width - 102, 162);
 
   // 5. Bottom Frosted Info Card
   const cardY = height - 130;

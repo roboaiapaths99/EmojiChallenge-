@@ -1,4 +1,5 @@
 import type { RoundResult, GameMode } from "@emoji-face-challenge/shared-types";
+import { loadBrandLogo, drawBrandLogoBadge } from "./logoLoader";
 
 export interface PhotoCompositionOptions {
   video: HTMLVideoElement;
@@ -135,6 +136,10 @@ export async function composeBrandedPhoto(
     console.warn("Could not draw video frame to canvas:", drawErr);
   }
   ctx.restore();
+
+  // Brand logo at top-right of photo frame
+  const brandLogo = await loadBrandLogo();
+  drawBrandLogoBadge(ctx, brandLogo, photoX + photoW - 240 - 18, photoY + 18, 240, 72);
 
   // Photo solid border
   ctx.lineWidth = 4;

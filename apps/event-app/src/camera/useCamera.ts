@@ -156,6 +156,7 @@ export function useCamera(): UseCameraReturn {
     setIsLoading(true);
     setError(null);
     try {
+      await refreshDeviceList();
       const savedId = localStorage.getItem(LOCAL_STORAGE_KEY_DEVICE_ID) || undefined;
       await startSelectedCamera(savedId);
       setIsPermissionGranted(true);
@@ -166,6 +167,7 @@ export function useCamera(): UseCameraReturn {
       setError(err as CameraErrorDetails);
       return false;
     } finally {
+      await refreshDeviceList().catch(() => {});
       setIsLoading(false);
     }
   }, [refreshDeviceList, startSelectedCamera]);

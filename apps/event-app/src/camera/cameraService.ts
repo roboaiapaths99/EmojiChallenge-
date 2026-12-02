@@ -37,17 +37,49 @@ const FALLBACK_LADDER: MediaTrackConstraints[] = [
   {
     facingMode: "user",
   },
-  // 3. Flexible ideal front camera
-  {
-    facingMode: { ideal: "user" },
-  },
-  // 4. Any camera
+  // 3. Any camera
   {},
 ];
+
+const GET_USER_MEDIA_TIMEOUT_MS = 7000;
+
+function getUserMediaWithTimeout(constraints: MediaStreamConstraints): Promise<MediaStream> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new DOMException("Camera timed out while starting. Try unplugging/replugging the USB camera or selecting another camera.", "NotReadableError"));
+      }
+    }, GET_USER_MEDIA_TIMEOUT_MS);
+
+    navigator.mediaDevices
+      .getUserMedia(constraints)
+      .then((stream) => {
+        if (settled) {
+          for (const track of stream.getTracks()) {
+            try { track.stop(); } catch { /* ignore */ }
+          }
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(stream);
+      })
+      .catch((err) => {
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          reject(err);
+        }
+      });
+  });
+}
 
 export class CameraService {
   private currentStream: MediaStream | null = null;
   private currentTrack: MediaStreamTrack | null = null;
+  private activeStartPromise: Promise<CameraStreamResult> | null = null;
   private onDisconnectCallbacks: Set<() => void> = new Set();
   private onDeviceChangeCallbacks: Set<() => void> = new Set();
 
@@ -146,6 +178,17 @@ export class CameraService {
   }
 
   public async startCamera(deviceId?: string): Promise<CameraStreamResult> {
+    if (this.activeStartPromise) {
+      return this.activeStartPromise;
+    }
+
+    this.activeStartPromise = this._startCameraInternal(deviceId).finally(() => {
+      this.activeStartPromise = null;
+    });
+    return this.activeStartPromise;
+  }
+
+  private async _startCameraInternal(deviceId?: string): Promise<CameraStreamResult> {
     // PRD §6.2.6: Stop old video track before starting a new one
     this.stopCurrentStream();
 
@@ -153,13 +196,12 @@ export class CameraService {
 
     for (let i = 0; i < FALLBACK_LADDER.length; i++) {
       const ladderConstraints = FALLBACK_LADDER[i];
-      const videoConstraints: MediaTrackConstraints = {
-        ...ladderConstraints,
-        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
-      };
+      const videoConstraints: MediaTrackConstraints = deviceId
+        ? { ...ladderConstraints, deviceId: { exact: deviceId } }
+        : { ...ladderConstraints };
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await getUserMediaWithTimeout({
           video: videoConstraints,
           audio: false, // PRD §6.4: audio must be false
         });
@@ -210,7 +252,7 @@ export class CameraService {
 
     if (deviceId) {
       console.warn("Retrying camera initialization with default device after ID failed...");
-      return this.startCamera(undefined);
+      return this._startCameraInternal(undefined);
     }
 
     // PRD §6.4 step 5: show operator error if no usable camera stream exists

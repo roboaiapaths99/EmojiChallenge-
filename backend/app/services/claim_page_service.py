@@ -1,3 +1,4 @@
+import html
 from typing import Optional, Dict, Any
 
 
@@ -49,11 +50,13 @@ def render_claim_html(
         mode = session.get("mode", "single")
         mode_text = "1-Player Solo" if mode == "single" else "2-Player Battle"
         final_score = int(session.get("finalScore", session.get("p1Score", 0)))
-        player_name = session.get("playerName", "")
+        player_name = html.escape(str(session.get("playerName", "")))
         rounds = session.get("rounds", [])
         if rounds:
             rounds_summary = " • ".join([f"R{i+1}: {r.get('score', 0)} pts" for i, r in enumerate(rounds)])
 
+    safe_token = html.escape(token, quote=True)
+    safe_preview_url = html.escape(preview_url, quote=True)
     stars = "★★★★★" if final_score >= 700 else "★★★★☆" if final_score >= 500 else "★★★☆☆"
     emoji_photos = photo.get("emojiPhotos", [])
     has_emoji_photos = len(emoji_photos) > 0
@@ -61,10 +64,10 @@ def render_claim_html(
     # Render emoji photo cards HTML
     emoji_cards_html = ""
     for idx, ep in enumerate(emoji_photos):
-        ep_preview = ep.get("previewUrl", f"/uploads/{ep.get('storageKey', '')}")
-        ep_emoji = ep.get("emoji", "😀")
-        ep_name = ep.get("name", "Emoji")
-        ep_score = ep.get("score", 0)
+        ep_preview = html.escape(str(ep.get("previewUrl", f"/uploads/{ep.get('storageKey', '')}")), quote=True)
+        ep_emoji = html.escape(str(ep.get("emoji", "😀")))
+        ep_name = html.escape(str(ep.get("name", "Emoji")), quote=True)
+        ep_score = int(ep.get("score", 0))
         emoji_cards_html += f"""
         <div class="emoji-snap-item">
           <img src="{ep_preview}" alt="{ep_name}" class="emoji-snap-img" />
@@ -377,7 +380,7 @@ def render_claim_html(
     <!-- Main Souvenir Pose Card Preview -->
     <div class="card">
       <div class="photo-preview-wrap">
-        <img src="{preview_url}" alt="Your Souvenir Photograph" class="photo-img" id="souvenirImg" />
+        <img src="{safe_preview_url}" alt="Your Souvenir Photograph" class="photo-img" id="souvenirImg" />
         <div class="photo-badge">
           <div>
             <div class="badge-score">{final_score} PTS</div>
@@ -401,71 +404,28 @@ def render_claim_html(
     </div>
     ''' if has_emoji_photos else ''}
 
-    <!-- Lead Capture Form Card -->
-    <div class="card" id="formCard">
-      <h2 class="form-title">📥 Save & Unlock All Your Photos</h2>
-      <p class="form-desc">Fill in your contact details to immediately download all your event photos (Pose card & emoji snaps).</p>
-
-      <form id="claimForm">
-        <div class="form-group">
-          <label class="form-label" for="userName">Full Name *</label>
-          <input
-            type="text"
-            id="userName"
-            name="name"
-            class="form-input"
-            value="{player_name if player_name != 'Challenger' else ''}"
-            placeholder="e.g. Rahul Sharma"
-            required
-            autocomplete="name"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="userMobile">Mobile Number (WhatsApp) *</label>
-          <input
-            type="tel"
-            id="userMobile"
-            name="mobile"
-            class="form-input"
-            placeholder="e.g. 9876543210"
-            required
-            autocomplete="tel"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="userEmail">Email Address *</label>
-          <input
-            type="email"
-            id="userEmail"
-            name="email"
-            class="form-input"
-            placeholder="e.g. rahul@example.com"
-            required
-            autocomplete="email"
-          />
-        </div>
-
-        <button type="submit" class="submit-btn" id="submitBtn">
-          <span>🔓 UNLOCK & DOWNLOAD ALL PHOTOS</span>
-        </button>
-      </form>
-    </div>
-
-    <!-- Success Celebration Card (revealed upon claim) -->
-    <div class="card success-card" id="successCard">
-      <span class="success-icon">🎉</span>
-      <h2 class="success-title">Photos Unlocked & Ready!</h2>
-      <p class="success-subtitle" id="successMsg">
-        Thank you for playing the Emoji Face Challenge! Your photos are downloading now.
-      </p>
+    <!-- Instant Download Actions (No details required) -->
+    <div class="card">
+      <h2 class="form-title">📥 Download Your Photos</h2>
+      <p class="form-desc">Tap below to save your official HD souvenir pose card and all candid emoji snapshots directly to your device.</p>
 
       <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
-        <a id="downloadAllLink" href="#" class="submit-btn btn-zip" style="text-decoration: none;">
+        <a
+          id="downloadAllLink"
+          href="/api/photos/token/{safe_token}/download-all"
+          download="emoji-face-challenge-all-photos.zip"
+          class="submit-btn btn-zip"
+          style="text-decoration: none;"
+        >
           📦 Download All Photos (ZIP Bundle)
         </a>
-        <a id="downloadPoseLink" href="#" class="submit-btn" style="text-decoration: none;">
+        <a
+          id="downloadPoseLink"
+          href="/api/photos/token/{safe_token}/download"
+          download="emoji-face-challenge.jpg"
+          class="submit-btn"
+          style="text-decoration: none;"
+        >
           📸 Download Pose Card (HD)
         </a>
         <a id="whatsappShareBtn" href="#" target="_blank" class="btn-whatsapp">
@@ -480,78 +440,12 @@ def render_claim_html(
   </div>
 
   <script>
-    const form = document.getElementById("claimForm");
-    const submitBtn = document.getElementById("submitBtn");
-    const formCard = document.getElementById("formCard");
-    const successCard = document.getElementById("successCard");
-    const successMsg = document.getElementById("successMsg");
-    const downloadAllLink = document.getElementById("downloadAllLink");
-    const downloadPoseLink = document.getElementById("downloadPoseLink");
     const whatsappShareBtn = document.getElementById("whatsappShareBtn");
-
-    const token = "{token}";
     const finalScore = {final_score};
-
-    form.addEventListener("submit", async (e) => {{
-      e.preventDefault();
-
-      const name = document.getElementById("userName").value.trim();
-      const mobile = document.getElementById("userMobile").value.trim();
-      const email = document.getElementById("userEmail").value.trim();
-
-      if (!name || !mobile || !email) {{
-        alert("Please fill in all required fields (Name, Mobile, Email).");
-        return;
-      }}
-
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = "<span>⏳ Registering details & preparing download...</span>";
-
-      try {{
-        const res = await fetch("/api/photos/token/" + encodeURIComponent(token) + "/recipients", {{
-          method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
-          body: JSON.stringify({{ name, mobile, email }})
-        }});
-
-        if (!res.ok) {{
-          const errData = await res.json().catch(() => ({{}}));
-          throw new Error(errData.detail || errData.error || "Failed to register details");
-        }}
-
-        const data = await res.json();
-        const recipientId = data.recipientId || "";
-        const downloadPoseUrl = "/api/photos/token/" + encodeURIComponent(token) + "/download" + (recipientId ? "?recipientId=" + recipientId : "");
-        const downloadAllUrl = "/api/photos/token/" + encodeURIComponent(token) + "/download-all" + (recipientId ? "?recipientId=" + recipientId : "");
-
-        // Set up post-claim screen
-        successMsg.innerHTML = "Awesome, <b>" + name + "</b>! Your photos are ready below.";
-        downloadPoseLink.href = downloadPoseUrl;
-        downloadAllLink.href = downloadAllUrl;
-
-        // WhatsApp Share link
-        const shareText = encodeURIComponent(
-          "I scored " + finalScore + " PTS in the Emoji Face Challenge! Check out my official souvenir photo: " + window.location.href
-        );
-        whatsappShareBtn.href = "https://api.whatsapp.com/send?text=" + shareText;
-
-        formCard.style.display = "none";
-        successCard.style.display = "block";
-
-        // Trigger automatic ZIP download
-        const dlLink = document.createElement("a");
-        dlLink.href = downloadAllUrl;
-        dlLink.download = "emoji-face-challenge-" + name.replace(/\\s+/g, "_") + "-photos.zip";
-        document.body.appendChild(dlLink);
-        dlLink.click();
-        document.body.removeChild(dlLink);
-
-      }} catch (err) {{
-        alert("Error: " + err.message);
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = "<span>🔓 UNLOCK & DOWNLOAD ALL PHOTOS</span>";
-      }}
-    }});
+    const shareText = encodeURIComponent(
+      "I scored " + finalScore + " PTS in the Emoji Face Challenge! Check out my official souvenir photo: " + window.location.href
+    );
+    whatsappShareBtn.href = "https://api.whatsapp.com/send?text=" + shareText;
   </script>
 </body>
 </html>"""

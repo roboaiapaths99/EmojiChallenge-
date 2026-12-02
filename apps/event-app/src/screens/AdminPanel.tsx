@@ -244,7 +244,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
       } else {
         showToast("⚠️ Could not purge demo leads.");
       }
-    } catch (err) {
+    } catch {
       showToast("⚠️ Network error contacting backend server.");
     } finally {
       setIsLoading(false);
@@ -323,7 +323,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose, faceTracking })
         });
         showToast(`⚡ Model Benchmark Passed: ${data.accuracy}% Accuracy!`);
       }
-    } catch (err) {
+    } catch {
       showToast("⚠️ Benchmark test failed to communicate with AI service.");
     } finally {
       setIsRunningBenchmark(false);

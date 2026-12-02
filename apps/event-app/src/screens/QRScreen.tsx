@@ -39,29 +39,23 @@ export const QRScreen: React.FC<QRScreenProps> = ({
   })();
 
   useEffect(() => {
-    // 1. Fetch free public QR code generator API
-    const freeQrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=8&data=${encodeURIComponent(
-      effectiveClaimUrl
-    )}`;
-
-    const img = new Image();
-    img.onload = () => {
-      setQrDataUrl(freeQrApiUrl);
-    };
-    img.onerror = () => {
-      // Offline fallback: Generate local QR code
-      QRCode.toDataURL(effectiveClaimUrl, {
-        width: 420,
-        margin: 2,
-        color: {
-          dark: "#0f172a",
-          light: "#FFFFFF",
-        },
+    let isCancelled = false;
+    QRCode.toDataURL(effectiveClaimUrl, {
+      width: 420,
+      margin: 2,
+      color: {
+        dark: "#0f172a",
+        light: "#FFFFFF",
+      },
+    })
+      .then((url) => {
+        if (!isCancelled) setQrDataUrl(url);
       })
-        .then((url) => setQrDataUrl(url))
-        .catch((err) => console.error("QR generation error:", err));
+      .catch((err) => console.error("QR generation error:", err));
+
+    return () => {
+      isCancelled = true;
     };
-    img.src = freeQrApiUrl;
   }, [effectiveClaimUrl]);
 
   // Timeout auto-reset (45s)
@@ -187,7 +181,7 @@ export const QRScreen: React.FC<QRScreenProps> = ({
                 CLAIM & DOWNLOAD ON YOUR PHONE
               </h3>
               <p style={{ fontSize: "14px", maxWidth: "380px", margin: "0 auto 16px auto", lineHeight: 1.4 }}>
-                Scan the QR code to open your secure souvenir page on the web. Enter your name & mobile to download your official HD souvenir card and complete ZIP photo package!
+                Scan the QR code to open your souvenir page on your phone and instantly download your official HD souvenir card and complete ZIP photo package!
               </p>
             </div>
 

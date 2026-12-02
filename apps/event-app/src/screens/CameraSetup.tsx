@@ -1,3 +1,4 @@
+import React, { useEffect } from "react";
 import type { UseCameraReturn } from "../camera/useCamera";
 import type { UseFaceTrackingReturn } from "../vision/useFaceTracking";
 import { FaceOverlay } from "../diagnostics/FaceOverlay";
@@ -26,6 +27,7 @@ export const CameraSetup: React.FC<CameraSetupProps> = ({
     selectedDeviceId,
     isPermissionGranted,
     isLoading,
+    stream,
     videoRef,
     diagnostics,
     error,
@@ -35,6 +37,33 @@ export const CameraSetup: React.FC<CameraSetupProps> = ({
     savePreferredDevice,
     retryConnection,
   } = camera;
+
+  // Attach active camera stream whenever CameraSetup mounts or stream changes
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !stream) return;
+
+    video.muted = true;
+    video.playsInline = true;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+
+    const handlePlay = () => {
+      video.play().catch((err) => {
+        console.warn("CameraSetup loadedmetadata play warning:", err);
+      });
+    };
+
+    video.addEventListener("loadedmetadata", handlePlay);
+    video.play().catch((err) => {
+      console.warn("CameraSetup video play warning:", err);
+    });
+
+    return () => {
+      video.removeEventListener("loadedmetadata", handlePlay);
+    };
+  }, [stream, videoRef]);
 
   const handleStartGame = () => {
     savePreferredDevice();

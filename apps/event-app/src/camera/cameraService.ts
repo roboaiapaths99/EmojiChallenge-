@@ -98,7 +98,9 @@ export class CameraService {
       for (const track of streamToStop.getTracks()) {
         try {
           track.stop();
-        } catch (_) {}
+        } catch {
+          // ignore already-stopped tracks
+        }
       }
     }
   }

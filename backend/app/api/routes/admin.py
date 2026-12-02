@@ -227,6 +227,9 @@ async def clear_demo_data_endpoint(purge_all: bool = Query(False)) -> Dict[str, 
             db.data["game_sessions"] = [s for s in db.data["game_sessions"] if not str(s.get("id", "")).startswith("sess_2026_10")]
         if "photos" in db.data:
             db.data["photos"] = [p for p in db.data["photos"] if not str(p.get("id", "")).startswith("photo_souvenir_10")]
+    else:
+        await db["game_sessions"].delete_many({"id": {"$regex": "^sess_2026_10"}})
+        await db["photos"].delete_many({"id": {"$regex": "^photo_souvenir_10"}})
 
     if hasattr(db, "save"):
         await db.save()
@@ -245,60 +248,5 @@ async def seed_real_data_endpoint() -> Dict[str, Any]:
         "success": True,
         "message": "Demo seeding is disabled for live production event mode.",
         "seededLeads": 0
-    }
-
-
-@router.get("/git-sync")
-async def git_sync_endpoint() -> Dict[str, Any]:
-    """Initialize repository, stage changes, commit, and push to GitHub."""
-    import os
-    import shutil
-    import subprocess
-    from pathlib import Path
-
-    repo_dir = Path(__file__).resolve().parent.parent.parent.parent.parent
-    git_exe = shutil.which("git") or "git"
-    env = os.environ.copy()
-    env["GIT_PAGER"] = "cat"
-    env["PAGER"] = "cat"
-    env["GIT_TERMINAL_PROMPT"] = "0"
-
-    steps_log = []
-
-    def run_step(cmd_args):
-        try:
-            r = subprocess.run(
-                [git_exe] + cmd_args,
-                cwd=str(repo_dir),
-                capture_output=True,
-                text=True,
-                env=env,
-                timeout=40,
-            )
-            steps_log.append({
-                "cmd": " ".join(cmd_args),
-                "returncode": r.returncode,
-                "stdout": r.stdout.strip(),
-                "stderr": r.stderr.strip(),
-            })
-            return r.returncode == 0
-        except Exception as e:
-            steps_log.append({"cmd": " ".join(cmd_args), "error": str(e)})
-            return False
-
-    remote_url = "https://github.com/roboaiapaths99/EmojiChallenge-.git"
-    run_step(["init"])
-    run_step(["config", "user.name", "roboaiapaths99"])
-    run_step(["config", "user.email", "roboaiapaths99@gmail.com"])
-    run_step(["remote", "remove", "origin"])
-    run_step(["remote", "add", "origin", remote_url])
-    run_step(["branch", "-M", "main"])
-    run_step(["add", "."])
-    run_step(["commit", "-m", "Initial release: Emoji Face Challenge AI game arena, photo souvenir compositor, and mobile QR lead portal"])
-    push_ok = run_step(["push", "-u", "origin", "main"])
-
-    return {
-        "success": push_ok,
-        "logs": steps_log,
     }
 

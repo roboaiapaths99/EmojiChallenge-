@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { useCamera } from "./camera/useCamera";
 import { useFaceTracking } from "./vision/useFaceTracking";
 import { CameraSetup } from "./screens/CameraSetup";
@@ -13,9 +13,14 @@ import { ResultScreen } from "./screens/ResultScreen";
 import { PhotoScreen } from "./screens/PhotoScreen";
 import { QRScreen } from "./screens/QRScreen";
 import { ThankYouScreen } from "./screens/ThankYouScreen";
-import { AdminPanel } from "./screens/AdminPanel";
-import { CameraPanel } from "./diagnostics/CameraPanel";
 import { DEFAULT_PROFILES } from "@emoji-face-challenge/expression-engine";
+
+const AdminPanel = lazy(() =>
+  import("./screens/AdminPanel").then((m) => ({ default: m.AdminPanel }))
+);
+const CameraPanel = lazy(() =>
+  import("./diagnostics/CameraPanel").then((m) => ({ default: m.CameraPanel }))
+);
 import type { PhotoCompositionResult } from "./photo/photoCompositor";
 import type { EmojiSnapshot } from "./photo/emojiSnapshotCapture";
 import type { GameMode, RoundResult } from "@emoji-face-challenge/shared-types";
@@ -368,24 +373,28 @@ export const App: React.FC = () => {
 
       {/* Global Operator Diagnostics Drawer (Ctrl+Shift+D) */}
       {showDiagnostics && (
-        <CameraPanel
-          diagnostics={camera.diagnostics}
-          visionMetrics={faceTracking.metrics}
-          devices={camera.devices}
-          selectedDeviceId={camera.selectedDeviceId}
-          isDisconnected={camera.isDisconnected}
-          onSelectDevice={camera.selectDevice}
-          onRetry={camera.retryConnection}
-          onClose={() => setShowDiagnostics(false)}
-        />
+        <Suspense fallback={null}>
+          <CameraPanel
+            diagnostics={camera.diagnostics}
+            visionMetrics={faceTracking.metrics}
+            devices={camera.devices}
+            selectedDeviceId={camera.selectedDeviceId}
+            isDisconnected={camera.isDisconnected}
+            onSelectDevice={camera.selectDevice}
+            onRetry={camera.retryConnection}
+            onClose={() => setShowDiagnostics(false)}
+          />
+        </Suspense>
       )}
 
       {/* Global Operator Admin Panel (Ctrl+Shift+A) */}
       {showAdmin && (
-        <AdminPanel
-          onClose={() => setShowAdmin(false)}
-          faceTracking={faceTracking}
-        />
+        <Suspense fallback={null}>
+          <AdminPanel
+            onClose={() => setShowAdmin(false)}
+            faceTracking={faceTracking}
+          />
+        </Suspense>
       )}
 
 

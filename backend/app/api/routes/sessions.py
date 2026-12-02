@@ -127,6 +127,7 @@ async def upload_session_photo(
                     file_item = form.get(field_name)
                     if file_item and hasattr(file_item, "read"):
                         f_content = await file_item.read()
+                        validate_image_file(file_item, f_content)
                         f_name = f"{int(time.time() * 1000)}_{secrets.token_hex(4)}.jpg"
                         f_key = await storage_service.save_photo(f_name, f_content)
                         emoji_photos_meta.append({

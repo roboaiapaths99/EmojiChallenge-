@@ -55,11 +55,9 @@ class Settings(BaseSettings):
 
     # Expirations
     PHOTO_EXPIRY_MINUTES: int = 60
-    QR_TOKEN_EXPIRY_MINUTES: int = 60
 
     # Security
     ADMIN_SECRET: str = "dev_admin_secret_key"
-    JWT_SECRET: str = "dev_jwt_secret_key"
 
     # Root Directory
     BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent

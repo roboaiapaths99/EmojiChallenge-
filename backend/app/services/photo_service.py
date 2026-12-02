@@ -61,8 +61,16 @@ class PhotoService:
         now_ms = current_time_ms()
         cleaned = 0
         try:
-            cursor = await self.photo_collection.find()
-            all_photos = await cursor.to_list(2000)
+            db = get_db()
+            if hasattr(db, "data"):
+                cursor = await self.photo_collection.find()
+                all_photos = await cursor.to_list(2000)
+            else:
+                cursor = await self.photo_collection.find(
+                    {"expiresAt": {"$lt": now_ms}, "filesDeleted": {"$ne": True}}
+                )
+                all_photos = await cursor.to_list(500)
+
             for p in all_photos:
                 expires_at = p.get("expiresAt", 0)
                 if expires_at and now_ms > expires_at and not p.get("filesDeleted"):

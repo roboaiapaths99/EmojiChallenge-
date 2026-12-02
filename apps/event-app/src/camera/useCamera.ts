@@ -48,19 +48,36 @@ export function useCamera(): UseCameraReturn {
   });
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hookedVideoRef = useRef<HTMLVideoElement | null>(null);
   const frameCountRef = useRef<number>(0);
-  const lastFpsTimeRef = useRef<number>(performance.now());
+  const lastFpsTimeRef = useRef<number>(0);
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptsRef = useRef<number>(0);
   const activeStreamResultRef = useRef<CameraStreamResult | null>(null);
 
-  // FPS measurement using requestVideoFrameCallback or requestAnimationFrame
+  // Hook video frame callbacks to track real arrival rate
+  const onVideoFrameCallback = useCallback(() => {
+    frameCountRef.current += 1;
+    const v = videoRef.current;
+    if (v && "requestVideoFrameCallback" in v) {
+      v.requestVideoFrameCallback(onVideoFrameCallback);
+    }
+  }, []);
+
+  // FPS measurement and automatic video frame callback attachment when videoRef mounts
   useEffect(() => {
     let animId: number;
     let isRunning = true;
+    lastFpsTimeRef.current = performance.now();
 
     const measureLoop = () => {
       if (!isRunning) return;
+
+      const v = videoRef.current;
+      if (v && v !== hookedVideoRef.current && "requestVideoFrameCallback" in v) {
+        hookedVideoRef.current = v;
+        v.requestVideoFrameCallback(onVideoFrameCallback);
+      }
 
       const now = performance.now();
       const elapsed = now - lastFpsTimeRef.current;
@@ -81,15 +98,7 @@ export function useCamera(): UseCameraReturn {
       isRunning = false;
       cancelAnimationFrame(animId);
     };
-  }, []);
-
-  // Hook video frame callbacks to track real arrival rate
-  const onVideoFrameCallback = useCallback(() => {
-    frameCountRef.current += 1;
-    if (videoRef.current && "requestVideoFrameCallback" in videoRef.current) {
-      videoRef.current.requestVideoFrameCallback(onVideoFrameCallback);
-    }
-  }, []);
+  }, [onVideoFrameCallback]);
 
   const attachStreamToVideo = useCallback((newStream: MediaStream) => {
     if (videoRef.current) {
@@ -98,7 +107,8 @@ export function useCamera(): UseCameraReturn {
         console.warn("Video play error on attach:", err);
       });
 
-      if ("requestVideoFrameCallback" in videoRef.current) {
+      if (videoRef.current !== hookedVideoRef.current && "requestVideoFrameCallback" in videoRef.current) {
+        hookedVideoRef.current = videoRef.current;
         videoRef.current.requestVideoFrameCallback(onVideoFrameCallback);
       }
     }
@@ -111,7 +121,7 @@ export function useCamera(): UseCameraReturn {
   }, []);
 
   const startSelectedCamera = useCallback(
-    async (deviceIdToStart?: string) => {
+    async (deviceIdToStart?: string): Promise<boolean> => {
       setIsLoading(true);
       setError(null);
 
@@ -135,6 +145,7 @@ export function useCamera(): UseCameraReturn {
         });
 
         attachStreamToVideo(result.stream);
+        return true;
       } catch (err: unknown) {
         console.error("Camera start failed:", err);
         const errDetails = err as CameraErrorDetails;
@@ -145,6 +156,7 @@ export function useCamera(): UseCameraReturn {
           isLive: false,
           error: errDetails?.message || "Failed to start camera",
         }));
+        return false;
       } finally {
         setIsLoading(false);
       }
@@ -158,13 +170,14 @@ export function useCamera(): UseCameraReturn {
     try {
       await refreshDeviceList();
       const savedId = localStorage.getItem(LOCAL_STORAGE_KEY_DEVICE_ID) || undefined;
-      await startSelectedCamera(savedId);
-      setIsPermissionGranted(true);
+      const started = await startSelectedCamera(savedId);
+      setIsPermissionGranted(started);
       await refreshDeviceList();
-      return true;
+      return started;
     } catch (err: unknown) {
       console.warn("Camera request permission error:", err);
       setError(err as CameraErrorDetails);
+      setIsPermissionGranted(false);
       return false;
     } finally {
       await refreshDeviceList().catch(() => {});
@@ -278,7 +291,9 @@ export function useCamera(): UseCameraReturn {
     isDisconnected,
     requestPermission,
     selectDevice,
-    retryConnection: () => startSelectedCamera(selectedDeviceId || undefined),
+    retryConnection: async () => {
+      await startSelectedCamera(selectedDeviceId || undefined);
+    },
     savePreferredDevice,
   };
 }

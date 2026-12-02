@@ -74,9 +74,27 @@ export function useFaceTracking(
   const offscreenCtxRef = useRef<CanvasRenderingContext2D | null>(null);
 
   // Keep latest tracking state in refs to avoid recreating callbacks
+  const modeRef = useRef<GameMode>(mode);
   const latestFacesRef = useRef<ProcessedFace[]>([]);
   const latestAssignmentRef = useRef<PlayerAssignmentResult>(assignment);
   const calculatedFpsRef = useRef<number>(0);
+
+  // Immediately reset / re-evaluate player assignment when switching between 1-player and 2-player mode
+  useEffect(() => {
+    modeRef.current = mode;
+    playerAssigner.reset();
+    const reAssigned =
+      latestFacesRef.current.length > 0
+        ? playerAssigner.assign(mode, latestFacesRef.current, performance.now())
+        : {
+            status: "NO_FACE" as FaceStatus,
+            statusMessage: "STEP INTO THE CAMERA AREA",
+            players: [],
+            canScore: false,
+          };
+    latestAssignmentRef.current = reAssigned;
+    setAssignment(reAssigned);
+  }, [mode]);
 
   // Initialize offscreen scaling canvas
   useEffect(() => {
@@ -163,6 +181,7 @@ export function useFaceTracking(
           }
 
           // Process detected faces
+          const currentMode = modeRef.current;
           const faces: ProcessedFace[] = [];
           if (result && result.faceLandmarks) {
             for (let i = 0; i < result.faceLandmarks.length; i++) {
@@ -170,7 +189,7 @@ export function useFaceTracking(
               const matrix = result.facialTransformationMatrixes?.[i];
               const box = computeFaceBox(rawLandmarks);
               const pose = extractHeadPose(matrix);
-              const quality = calculateQualityScore(box, pose, mode === "single" ? 0.11 : 0.09);
+              const quality = calculateQualityScore(box, pose, currentMode === "single" ? 0.11 : 0.09);
 
               const blendshapes: Record<string, number> = {};
               if (result.faceBlendshapes && result.faceBlendshapes[i]) {
@@ -186,13 +205,13 @@ export function useFaceTracking(
                 quality,
                 blendshapes,
                 landmarks: rawLandmarks,
-                isTooSmall: box.height < (mode === "single" ? 0.11 : 0.09),
+                isTooSmall: box.height < (currentMode === "single" ? 0.11 : 0.09),
                 isHeadTurned: Math.abs(pose.yaw) > 25 || Math.abs(pose.pitch) > 22,
               });
             }
           }
 
-          const assignResult = playerAssigner.assign(mode, faces, now);
+          const assignResult = playerAssigner.assign(currentMode, faces, now);
           const prevStatus = latestAssignmentRef.current?.status;
 
           latestFacesRef.current = faces;
@@ -230,7 +249,7 @@ export function useFaceTracking(
     if (isRunningRef.current) {
       requestAnimationFrame(runVisionLoop);
     }
-  }, [mode, videoRef]);
+  }, [videoRef]);
 
   useEffect(() => {
     if (isReady && isActive) {

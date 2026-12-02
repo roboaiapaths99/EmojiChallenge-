@@ -54,16 +54,23 @@ export const PhotoScreen: React.FC<PhotoScreenProps> = ({
   }, [stream]);
 
   const onPhotoReadyRef = useRef(onPhotoReady);
-  onPhotoReadyRef.current = onPhotoReady;
-
   const propsRef = useRef({ mode, p1Total, p2Total, rounds, emojiPhotos });
-  propsRef.current = { mode, p1Total, p2Total, rounds, emojiPhotos };
+  const playerNameRef = useRef(playerName);
+  const playersRef = useRef(players);
+
+  useEffect(() => {
+    onPhotoReadyRef.current = onPhotoReady;
+    propsRef.current = { mode, p1Total, p2Total, rounds, emojiPhotos };
+    playerNameRef.current = playerName;
+    playersRef.current = players;
+  }, [onPhotoReady, mode, p1Total, p2Total, rounds, emojiPhotos, playerName, players]);
 
   const hasCapturedRef = useRef<boolean>(false);
+  const isCountingDown = countdown > 0;
 
   // Countdown timer: reliably decrements once per second, unaffected by parent re-renders
   useEffect(() => {
-    if (countdown <= 0) return;
+    if (!isCountingDown) return;
 
     const timer = window.setInterval(() => {
       setCountdown((prev) => {
@@ -75,7 +82,7 @@ export const PhotoScreen: React.FC<PhotoScreenProps> = ({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [countdown === 0]);
+  }, [isCountingDown]);
 
   // When countdown hits 0, trigger photo capture
   useEffect(() => {
@@ -104,8 +111,9 @@ export const PhotoScreen: React.FC<PhotoScreenProps> = ({
           emojiPhotos: currentEmojiPhotos,
         } = propsRef.current;
 
-        const p1ActualName = players[0]?.name || playerName || "Player 1";
-        const p2ActualName = players[1]?.name || "Player 2";
+        const currentPlayers = playersRef.current;
+        const p1ActualName = currentPlayers[0]?.name || playerNameRef.current || "Player 1";
+        const p2ActualName = currentPlayers[1]?.name || "Player 2";
 
         const photoResult = await composeBrandedPhoto({
           video,
@@ -132,7 +140,7 @@ export const PhotoScreen: React.FC<PhotoScreenProps> = ({
             finalScore: Math.max(currentP1, currentP2),
             rounds: currentRounds,
             playerName: p1ActualName,
-            players: players,
+            players: currentPlayers,
             photoBlob: photoResult.blob,
             emojiPhotos: currentEmojiPhotos.map((ep) => ({
               emoji: ep.emoji,
@@ -176,7 +184,12 @@ export const PhotoScreen: React.FC<PhotoScreenProps> = ({
           <input
             type="text"
             value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
+            onChange={(e) => {
+              setPlayerName(e.target.value);
+              if (countdown > 0 && !isComposing) {
+                setCountdown(3);
+              }
+            }}
             placeholder="Your Name"
             style={{
               padding: "8px 16px",

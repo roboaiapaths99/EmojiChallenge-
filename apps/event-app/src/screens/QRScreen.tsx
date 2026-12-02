@@ -251,7 +251,7 @@ export const QRScreen: React.FC<QRScreenProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard?.writeText(effectiveClaimUrl);
+                  navigator.clipboard?.writeText(effectiveClaimUrl).catch(() => {});
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}

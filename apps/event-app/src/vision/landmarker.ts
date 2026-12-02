@@ -17,42 +17,22 @@ export async function getFaceLandmarker(): Promise<FaceLandmarker> {
       // Load offline WASM assets from public/wasm
       const filesetResolver = await FilesetResolver.forVisionTasks("/wasm");
 
-      // Try GPU acceleration first
-      try {
-        landmarkerInstance = await FaceLandmarker.createFromOptions(filesetResolver, {
-          baseOptions: {
-            modelAssetPath: "/models/face_landmarker.task",
-            delegate: "GPU",
-          },
-          runningMode: "VIDEO",
-          numFaces: 3, // Support detecting >2 faces for boundary condition (§9.2)
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: true,
-          minFaceDetectionConfidence: 0.5,
-          minFacePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
-        console.info("MediaPipe FaceLandmarker initialized with GPU delegate");
-        return landmarkerInstance;
-      } catch (gpuError) {
-        console.warn("GPU delegate failed, falling back to CPU:", gpuError);
-        // Fallback to CPU delegate
-        landmarkerInstance = await FaceLandmarker.createFromOptions(filesetResolver, {
-          baseOptions: {
-            modelAssetPath: "/models/face_landmarker.task",
-            delegate: "CPU",
-          },
-          runningMode: "VIDEO",
-          numFaces: 3,
-          outputFaceBlendshapes: true,
-          outputFacialTransformationMatrixes: true,
-          minFaceDetectionConfidence: 0.5,
-          minFacePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
-        console.info("MediaPipe FaceLandmarker initialized with CPU delegate");
-        return landmarkerInstance;
-      }
+      // Use CPU WASM SIMD delegate to avoid WebGL/GPU texture contention with live <video> decoding
+      landmarkerInstance = await FaceLandmarker.createFromOptions(filesetResolver, {
+        baseOptions: {
+          modelAssetPath: "/models/face_landmarker.task",
+          delegate: "CPU",
+        },
+        runningMode: "VIDEO",
+        numFaces: 3, // Support detecting >2 faces for boundary condition (§9.2)
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true,
+        minFaceDetectionConfidence: 0.5,
+        minFacePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      console.info("MediaPipe FaceLandmarker initialized with CPU WASM delegate");
+      return landmarkerInstance;
     } catch (err) {
       initPromise = null;
       console.error("Failed to initialize MediaPipe FaceLandmarker:", err);

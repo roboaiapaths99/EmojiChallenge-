@@ -31,7 +31,7 @@ const FALLBACK_LADDER: MediaTrackConstraints[] = [
     facingMode: "user",
     width: { ideal: 1280 },
     height: { ideal: 720 },
-    frameRate: { ideal: 30, max: 60 },
+    frameRate: { ideal: 30, max: 30 },
   },
   // 2. Front-facing camera standard
   {
